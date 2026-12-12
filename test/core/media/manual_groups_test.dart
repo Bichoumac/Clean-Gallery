@@ -486,6 +486,82 @@ void main() {
     },
   );
 
+  Future<void> favorite(int id) =>
+      (db.update(db.assets)..where((t) => t.id.equals(id))).write(
+        const AssetsCompanion(isFavorite: Value(true)),
+      );
+
+  Future<void> trash(int index) => container
+      .read(trashRepositoryProvider)
+      .trash([items[index]], retentionDays: 30);
+
+  test(
+    'removing the best re-picks, even when the next is not the best',
+    () async {
+      final id = (await repository.create(['3', '4']))!;
+      await repository.add(id, ['5']);
+      await favorite(5);
+      expect(await groups(), ['manual: 3,4,5']);
+      await repository.removeItem(id, 3);
+      // The next in order is 4, but the favorite 5 is the best of the rest.
+      expect(await groups(), ['manual: 5,4']);
+    },
+  );
+
+  test('removing a photo that is not the best leaves the best alone', () async {
+    final id = (await repository.create(['3', '4', '5']))!;
+    await favorite(5);
+    await repository.removeItem(id, 4);
+    expect(await groups(), ['manual: 3,5']);
+  });
+
+  test(
+    'removing the best shown re-picks when the stored first is trashed',
+    () async {
+      await favorite(5);
+      final id = (await repository.create(['5', '2']))!;
+      await repository.add(id, ['3', '4']);
+      await favorite(4);
+      await trash(4); // photo 5, stored first
+      // Shown: 2, 3, 4; the best shown is 2.
+      expect(await groups(), ['manual: 2,3,4']);
+      await repository.removeItem(id, 2);
+      expect(await groups(), ['manual: 4,3']);
+    },
+  );
+
+  test(
+    'removing leaves a group with fewer than two items outside the trash',
+    () async {
+      final id = (await repository.create(['3', '4', '5']))!;
+      await trash(4); // photo 5
+      final backup = (await repository.removeItem(id, 4))!;
+      expect(await groups(), isEmpty);
+      expect(await db.select(db.manualGroups).get(), isEmpty);
+      // The trashed photo coming back does not bring the group back.
+      await container.read(trashRepositoryProvider).restore(['5']);
+      expect(await groups(), isEmpty);
+      // Undo does.
+      await repository.restore(backup);
+      expect(await groups(), ['manual: 3,4,5']);
+    },
+  );
+
+  test(
+    'splitting a group with trashed members counts the ones outside',
+    () async {
+      final id = (await repository.create(['2', '3', '4', '5']))!;
+      await trash(4); // photo 5
+      final result = (await repository.split(id, [2, 3]))!;
+      // The original keeps 4 and the trashed 5: one outside the trash.
+      expect(await groups(), ['manual: 2,3']);
+      await container.read(trashRepositoryProvider).restore(['5']);
+      expect(await groups(), ['manual: 2,3']);
+      await repository.restore(result.undo);
+      expect(await groups(), ['manual: 2,3,4,5']);
+    },
+  );
+
   test('deleting a group keeps its items', () async {
     final id = (await repository.create(['3', '4']))!;
     await repository.delete(id);

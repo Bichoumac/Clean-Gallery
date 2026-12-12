@@ -162,22 +162,23 @@ final class ManualGroupRepository {
   }
 
   /// Takes the item with [assetKey] out of group [groupId]; the file and
-  /// the item's other groups are untouched. When it was the best, the best
-  /// of the rest outside the trash ([pickBest]) takes position 0 and the
-  /// others keep their order. A group left with fewer than two items is
-  /// deleted. Returns what [restore] needs to put the item back at its
-  /// place, or `null` when the group or the item is not there.
+  /// the item's other groups are untouched. When it was the best shown (the
+  /// first item outside the trash), the best of the rest outside the trash
+  /// ([pickBest]) takes position 0 and the others keep their order. A group
+  /// left with fewer than two items outside the trash is deleted. Returns
+  /// what [restore] needs to put the item back at its place, or `null` when
+  /// the group or the item is not there.
   Future<ManualBackup?> removeItem(int groupId, int assetKey) =>
       _db.transaction(() async {
         final members = await _members(groupId);
         if (!members.contains(assetKey)) return null;
         final backup = await _backup([groupId]);
-        final rest = [
+        final shownBest = (await _outsideTrash(members)).firstOrNull;
+        await removeItems(groupId, [assetKey]);
+        await _settle(groupId, [
           for (final key in members)
             if (key != assetKey) key,
-        ];
-        await removeItems(groupId, [assetKey]);
-        await _settle(groupId, rest, wasBest: members.first == assetKey);
+        ], wasBest: shownBest == assetKey);
         return backup;
       });
 
@@ -200,6 +201,7 @@ final class ManualGroupRepository {
     ];
     if (moved.length < 2 || moved.length == members.length) return null;
     final backup = await _backup([groupId]);
+    final shownBest = (await _outsideTrash(members)).firstOrNull;
     final rest = [
       for (final key in members)
         if (!moved.contains(key)) key,
@@ -209,7 +211,7 @@ final class ManualGroupRepository {
         .insert(ManualGroupsCompanion.insert(createdAt: now ?? DateTime.now()));
     await _insert(id, await _bestFirst(moved), from: 0);
     await removeItems(groupId, moved);
-    await _settle(groupId, rest, wasBest: moved.contains(members.first));
+    await _settle(groupId, rest, wasBest: moved.contains(shownBest));
     return ManualSplit(
       groupId: id,
       undo: ManualBackup._(backup.groups, backup.items, drop: id),
@@ -217,18 +219,30 @@ final class ManualGroupRepository {
   });
 
   /// After items left group [groupId], [rest] being the ones that stay in
-  /// order: deletes the group below two items, else puts the best of [rest]
-  /// first when the best left.
+  /// order: deletes the group when fewer than two of them are outside the
+  /// trash, else puts the best of them first when the best shown left.
   Future<void> _settle(
     int groupId,
     List<int> rest, {
     required bool wasBest,
   }) async {
-    if (rest.length < 2) {
+    if ((await _outsideTrash(rest)).length < 2) {
       await _deleteRow(groupId);
     } else if (wasBest) {
       await _reorder(groupId, await _bestFirst(rest));
     }
+  }
+
+  /// The items of [keys] that are not in the trash, in order. The first of
+  /// a group is the one the screens show as its best.
+  Future<List<int>> _outsideTrash(List<int> keys) async {
+    final trashed = {
+      for (final row in await _db.select(_db.trashEntries).get()) row.assetId,
+    };
+    return [
+      for (final key in keys)
+        if (!trashed.contains(key)) key,
+    ];
   }
 
   /// Deletes group [id] and its list; the files stay. Returns what

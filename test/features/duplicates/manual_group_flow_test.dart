@@ -2,6 +2,7 @@ import 'package:clean_gallery/core/media/duplicates_tile.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/features/duplicates/duplicates_screen.dart';
+import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -395,10 +396,10 @@ void main() {
 
     await tester.tap(find.text('Split'));
     await tester.pumpAndSettle();
-    // The first two photos; each one ticked turns its button into "Keep".
-    await tester.tap(find.byTooltip('Select for the trash').at(0));
+    // The first two photos; each one ticked changes its tooltip.
+    await tester.tap(find.byTooltip('Pick for the split').at(0));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Select for the trash').at(0));
+    await tester.tap(find.byTooltip('Pick for the split').at(0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Split 2 photos into a new group'));
     await tester.pumpAndSettle();
@@ -425,5 +426,89 @@ void main() {
     await tester.tap(find.byTooltip('Remove from group'));
     await tester.pumpAndSettle();
     expect(await groupCount(tester), 0);
+  });
+
+  testApp('a new best is not picked for the trash after a remove', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    // Best 3; 1 and 2 are picked. Keep 1: only 2 stays picked.
+    await tester.tap(find.byTooltip('Keep').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Move 1 to trash'), findsOneWidget);
+
+    // Remove the best: 2 becomes the best and must not stay picked.
+    await tester.tap(find.byTooltip('Remove from group').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Move 1 to trash'), findsOneWidget);
+    await tester.tap(find.text('Move 1 to trash'));
+    await tester.pumpAndSettle();
+    expect(await containerOf(tester).read(trashedIdsProvider.future), {'1'});
+  });
+
+  testApp('the split button needs two photos and never all of them', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Split'));
+    await tester.pumpAndSettle();
+
+    FilledButton button() => tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.textContaining('Split ').last,
+        matching: find.byType(FilledButton),
+      ),
+    );
+    Future<void> pick(int index) async {
+      final finder = find.byTooltip('Pick for the split').at(index);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    expect(button().onPressed, isNull, reason: 'nothing ticked');
+    // The trash scrim and tooltips are not used while splitting.
+    expect(find.byTooltip('Select for the trash'), findsNothing);
+    await pick(0);
+    expect(button().onPressed, isNull, reason: 'one photo');
+    await pick(0);
+    expect(button().onPressed, isNotNull, reason: 'two of three');
+    await pick(0);
+    expect(button().onPressed, isNull, reason: 'all of them');
+  });
+
+  testApp('the viewer strip follows the database after a remove and Undo', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Best'));
+    await tester.pumpAndSettle();
+    GroupStrip strip() => tester.widget<GroupStrip>(find.byType(GroupStrip));
+    expect(strip().group.best.id, '3');
+
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    // The best of 1 and 2 is 2, as the database says.
+    expect(strip().group.items.map((i) => i.id), ['2', '1']);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip().group.items.map((i) => i.id), ['3', '1', '2']);
   });
 }

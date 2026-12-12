@@ -84,9 +84,15 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
     final all = withoutCoveredGroups(groups.value ?? const <DuplicateGroup>[]);
     // A group merged or ungrouped meanwhile cannot stay ticked.
     _marked.retainAll({for (final group in all) group.id});
-    if (_splitId != null && !all.any((g) => g.id == _splitId)) {
-      _splitId = null;
-      _splitMarked.clear();
+    if (_splitId != null) {
+      final splitGroup = all.where((g) => g.id == _splitId).firstOrNull;
+      if (splitGroup == null) {
+        _splitId = null;
+        _splitMarked.clear();
+      } else {
+        // Only photos still in the group stay ticked.
+        _splitMarked.retainAll({for (final item in splitGroup.items) item.id});
+      }
     }
     final counts = {
       for (final kind in DuplicateKind.values)
@@ -536,6 +542,7 @@ class _GroupCard extends ConsumerWidget {
                         pixelSize: pixels,
                         isBest: item.id == group.best.id,
                         hero: heroGroup[item.id] == group.id,
+                        splitMode: splitting,
                         picked: splitting
                             ? splitMarked.contains(item.id)
                             : picked.contains(item.id),
@@ -615,6 +622,7 @@ class _Member extends StatelessWidget {
     required this.isBest,
     required this.hero,
     required this.picked,
+    required this.splitMode,
     required this.onOpen,
     required this.onToggle,
     required this.onRemove,
@@ -625,6 +633,10 @@ class _Member extends StatelessWidget {
   final bool isBest;
   final bool hero;
   final bool picked;
+
+  /// Whether the card is being split: the button ticks the photo for the
+  /// split, not for the trash.
+  final bool splitMode;
   final VoidCallback onOpen;
   final VoidCallback onToggle;
 
@@ -659,7 +671,7 @@ class _Member extends StatelessWidget {
                     onTap: onOpen,
                   ),
                   // Picked items are dimmed, so what stays is obvious.
-                  if (picked)
+                  if (picked && !splitMode)
                     IgnorePointer(
                       child: ColoredBox(
                         color: colors.scrim.withValues(alpha: 0.35),
@@ -689,12 +701,20 @@ class _Member extends StatelessWidget {
                     top: 0,
                     end: 0,
                     child: IconButton(
-                      tooltip: picked
-                          ? l10n.duplicatesUnselect
-                          : l10n.duplicatesSelect,
+                      tooltip: splitMode
+                          ? (picked
+                                ? l10n.duplicatesSplitUnpick
+                                : l10n.duplicatesSplitPick)
+                          : (picked
+                                ? l10n.duplicatesUnselect
+                                : l10n.duplicatesSelect),
                       onPressed: onToggle,
                       icon: Icon(
-                        picked
+                        splitMode
+                            ? (picked
+                                  ? Icons.check_box_rounded
+                                  : Icons.check_box_outline_blank_rounded)
+                            : picked
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded,
                         color: picked ? colors.primary : Colors.white,

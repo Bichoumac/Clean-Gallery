@@ -323,6 +323,8 @@
   "duplicatesRemovedFromGroup": "Retirée du groupe. La photo est intacte.",
   "duplicatesSplit": "Scinder",
   "duplicatesSplitButton": "{count, plural, =1{Scinder 1 photo en un nouveau groupe} other{Scinder {count} photos en un nouveau groupe}}",
+  "duplicatesSplitPick": "Choisir pour scinder",
+  "duplicatesSplitUnpick": "Choisie pour scinder",
   "duplicatesSplitDone": "Nouveau groupe créé. Vos photos sont intactes.",
   "manualGroupCreated": "Groupe créé.",
   "manualGroupAdded": "{count, plural, =0{Déjà dans le groupe.} =1{1 élément ajouté au groupe.} other{{count} éléments ajoutés au groupe.}}",

@@ -87,6 +87,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// it stays while its items go to the trash.
   DuplicateGroup? _group;
 
+  /// The manual group a photo was removed from in this visit, so the strip
+  /// finds it again after an Undo.
+  int? _manualId;
+
   /// Id of the item [_group] was looked up for; `null` to look it up again
   /// for the item shown.
   String? _groupFor;
@@ -220,6 +224,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       for (final member in group.items)
         if (member.id != item.id) member,
     ];
+    _manualId = group.id;
     setState(
       () => _group = rest.length < 2 ? null : group.copyWith(items: rest),
     );
@@ -313,6 +318,17 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         if (mounted) Navigator.of(context).maybePop();
       });
     }
+    // A manual group that changed (a photo removed, an Undo) is read again:
+    // its best shown must match the database. Kept and trashed marks stay.
+    ref.listen(libraryGroupsByItemProvider, (_, next) {
+      final fresh = next.value;
+      final old = _group;
+      final id = old != null && old.isManual ? old.id : _manualId;
+      if (id == null || fresh == null) return;
+      setState(
+        () => _group = fresh.values.where((g) => g.id == id).firstOrNull,
+      );
+    });
     final groups = ref.watch(libraryGroupsByItemProvider).value;
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];

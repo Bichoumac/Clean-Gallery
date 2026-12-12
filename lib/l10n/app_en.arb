@@ -377,6 +377,8 @@
   "duplicatesSplit": "Split",
   "duplicatesSplitButton": "{count, plural, =1{Split 1 photo into a new group} other{Split {count} photos into a new group}}",
   "@duplicatesSplitButton": {"placeholders": {"count": {"type": "int"}}},
+  "duplicatesSplitPick": "Pick for the split",
+  "duplicatesSplitUnpick": "Picked for the split",
   "duplicatesSplitDone": "New group made. Your photos are untouched.",
   "manualGroupCreated": "Group created.",
   "manualGroupAdded": "{count, plural, =0{Already in the group.} =1{1 item added to the group.} other{{count} items added to the group.}}",
