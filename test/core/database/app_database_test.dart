@@ -27,8 +27,8 @@ void main() {
     takenAt: DateTime(2026),
   );
 
-  test('schema version is 7', () {
-    expect(db.schemaVersion, 7);
+  test('schema version is 8', () {
+    expect(db.schemaVersion, 8);
   });
 
   test('stores enums by name', () async {
@@ -177,6 +177,80 @@ void main() {
       expect(row.analysisVersion, 1);
       expect(row.brightness, isNull);
       expect(row.contrast, isNull);
+    },
+  );
+
+  test(
+    'migration 7 → 8 adds the manual group tables, keeping the data',
+    () async {
+      final old = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            // The tables of version 7 the data lives in, as Drift created
+            // them, with an item in the trash and an automatic group.
+            raw
+              ..execute(
+                'CREATE TABLE "assets" ("id" INTEGER NOT NULL, '
+                '"folder" TEXT NOT NULL, "bucket_id" TEXT NULL, '
+                '"relative_path" TEXT NOT NULL, '
+                '"file_name" TEXT NOT NULL, "mime_type" TEXT NOT NULL, '
+                '"kind" TEXT NOT NULL, "size_bytes" INTEGER NOT NULL, '
+                '"width" INTEGER NOT NULL, "height" INTEGER NOT NULL, '
+                '"duration_ms" INTEGER NULL, "modified_at" INTEGER NOT NULL, '
+                '"taken_at" INTEGER NOT NULL, "media_revision" INTEGER NULL, '
+                '"capture_at" INTEGER NULL, "capture_source" TEXT NULL, '
+                '"content_hash" TEXT NULL, "d_hash" INTEGER NULL, '
+                '"p_hash" INTEGER NULL, "blur_score" REAL NULL, '
+                '"brightness" REAL NULL, "contrast" REAL NULL, '
+                '"burst_id" TEXT NULL, '
+                '"is_screenshot" INTEGER NOT NULL DEFAULT 0, '
+                '"is_favorite" INTEGER NOT NULL DEFAULT 0, '
+                '"latitude" REAL NULL, "longitude" REAL NULL, '
+                '"location_read" INTEGER NOT NULL DEFAULT 0, '
+                '"camera_model" TEXT NULL, '
+                '"analysis_version" INTEGER NOT NULL DEFAULT 0, '
+                'PRIMARY KEY ("id"))',
+              )
+              ..execute(
+                'CREATE TABLE "duplicate_groups" ("id" INTEGER NOT NULL '
+                'PRIMARY KEY AUTOINCREMENT, "kind" TEXT NOT NULL, '
+                '"computed_at" INTEGER NOT NULL)',
+              )
+              ..execute(
+                'INSERT INTO assets (id, folder, relative_path, file_name, '
+                'mime_type, kind, size_bytes, width, height, modified_at, '
+                "taken_at) VALUES (7, 'Camera', 'DCIM/Camera/', 'a.jpg', "
+                "'image/jpeg', 'photo', 10, 4, 3, 100, 200)",
+              )
+              ..execute("INSERT INTO duplicate_groups VALUES (1, 'exact', 300)")
+              ..userVersion = 7;
+          },
+        ),
+      );
+      addTearDown(old.close);
+
+      // The old data is still there.
+      expect((await old.select(old.assets).getSingle()).id, 7);
+      expect(
+        (await old.select(old.duplicateGroups).getSingle()).kind,
+        DuplicateKind.exact,
+      );
+      // The new tables exist and work, with their foreign keys.
+      expect(await old.select(old.manualGroups).get(), isEmpty);
+      final group = await old
+          .into(old.manualGroups)
+          .insert(ManualGroupsCompanion.insert(createdAt: DateTime(2026)));
+      await old
+          .into(old.manualGroupItems)
+          .insert(
+            ManualGroupItemsCompanion.insert(
+              groupId: group,
+              assetId: 7,
+              position: 0,
+            ),
+          );
+      await old.delete(old.assets).go();
+      expect(await old.select(old.manualGroupItems).get(), isEmpty);
     },
   );
 

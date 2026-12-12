@@ -1,3 +1,4 @@
+import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/media_item.dart';
@@ -12,7 +13,12 @@ part 'duplicate_selection.g.dart';
 @riverpod
 class DuplicateSelection extends _$DuplicateSelection {
   @override
-  Map<int, Set<String>> build(MediaSelection scope) => const {};
+  Map<int, Set<String>> build(MediaSelection scope) {
+    // A manual group that changed (items added, groups merged) is picked
+    // from its defaults again.
+    ref.watch(manualGroupChangesProvider);
+    return const {};
+  }
 
   /// Picks or unpicks the item with [id] in [group].
   void toggle(DuplicateGroup group, String id) {

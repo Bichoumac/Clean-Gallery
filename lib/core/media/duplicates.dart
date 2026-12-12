@@ -303,7 +303,8 @@ Future<List<DuplicateGroup>> duplicateGroups(Ref ref, MediaSelection base) {
   ref
     ..watch(trashedIdsProvider)
     ..watch(mediaIndexProvider.select((s) => s.revision))
-    ..watch(duplicateScanProvider.select((s) => s.revision));
+    ..watch(duplicateScanProvider.select((s) => s.revision))
+    ..watch(manualGroupChangesProvider);
   return ref
       .watch(mediaIndexRepositoryProvider)
       .duplicateGroups(duplicateScope(base));
@@ -311,13 +312,17 @@ Future<List<DuplicateGroup>> duplicateGroups(Ref ref, MediaSelection base) {
 
 /// The group each item of [groups] belongs to, by item id. An item in a
 /// certain group (copies, burst) and a similar group gets its certain
-/// group.
+/// group; one in a group the user built by hand gets that one, since the
+/// user made it on purpose.
 Map<String, DuplicateGroup> groupsByItem(List<DuplicateGroup> groups) => {
   for (final group in groups)
     if (group.kind == DuplicateKind.similar)
       for (final item in group.items) item.id: group,
   for (final group in groups)
-    if (group.kind != DuplicateKind.similar)
+    if (!group.isManual && group.kind != DuplicateKind.similar)
+      for (final item in group.items) item.id: group,
+  for (final group in groups)
+    if (group.isManual)
       for (final item in group.items) item.id: group,
 };
 

@@ -22,6 +22,14 @@ abstract class DuplicateGroup with _$DuplicateGroup {
 
   const DuplicateGroup._();
 
+  /// Whether the user built this group by hand.
+  bool get isManual => kind == DuplicateKind.manual;
+
+  /// The id of the manual group in the database (`manual_groups`), when
+  /// [isManual]. [id] is its opposite, so that it never meets the id of an
+  /// automatic group.
+  int get manualId => -id;
+
   /// The item suggested to keep (the "Best" badge).
   MediaItem get best => items.first;
 

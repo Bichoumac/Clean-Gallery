@@ -149,6 +149,38 @@ class DuplicateMembers extends Table {
   Set<Column<Object>> get primaryKey => {groupId, assetId};
 }
 
+/// Groups the user built by hand (schema version 8).
+///
+/// Kept apart from [DuplicateGroups], which each analysis rebuilds: a manual
+/// group survives any analysis. Shown as the `manual` kind of
+/// `DuplicateKind`, with the id negated so it never meets an automatic id.
+@DataClassName('ManualGroupRow')
+class ManualGroups extends Table {
+  /// Auto-incremented identifier.
+  IntColumn get id => integer().autoIncrement()();
+
+  /// When the group was created.
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Items of the manual groups. An item can be in several groups.
+@DataClassName('ManualGroupItemRow')
+class ManualGroupItems extends Table {
+  /// Group the item belongs to.
+  IntColumn get groupId =>
+      integer().references(ManualGroups, #id, onDelete: KeyAction.cascade)();
+
+  /// Item in the group; deleted for good, it leaves its groups.
+  IntColumn get assetId =>
+      integer().references(Assets, #id, onDelete: KeyAction.cascade)();
+
+  /// Order in the group from 0; the first item carries the "Best" badge.
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {groupId, assetId};
+}
+
 /// Pairs of assets the user marked as "not duplicates".
 ///
 /// Always stored with `assetA < assetB` so each pair appears once.

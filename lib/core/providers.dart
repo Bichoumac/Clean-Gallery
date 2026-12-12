@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/duplicate_repository.dart';
+import 'package:clean_gallery/core/database/manual_group_repository.dart';
 import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:clean_gallery/core/database/memory_repository.dart';
 import 'package:clean_gallery/core/database/settings_repository.dart';
@@ -71,6 +72,16 @@ MediaIndexRepository mediaIndexRepository(Ref ref) => MediaIndexRepository(
 @Riverpod(keepAlive: true)
 DuplicateRepository duplicateRepository(Ref ref) =>
     DuplicateRepository(ref.watch(appDatabaseProvider));
+
+/// Groups the user built by hand.
+@Riverpod(keepAlive: true)
+ManualGroupRepository manualGroupRepository(Ref ref) =>
+    ManualGroupRepository(ref.watch(appDatabaseProvider));
+
+/// A number increased each time a manual group changes.
+@Riverpod(keepAlive: true)
+Stream<int> manualGroupChanges(Ref ref) =>
+    ref.watch(manualGroupRepositoryProvider).watchChanges();
 
 /// The app trash.
 @Riverpod(keepAlive: true)

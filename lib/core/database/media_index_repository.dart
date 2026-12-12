@@ -483,6 +483,13 @@ final class MediaIndexRepository {
   /// out, newest first. Groups are stored for the whole library; here each
   /// keeps only its members in [selection] and is dropped below two. The
   /// item to keep is picked again among the remaining members.
+  ///
+  /// The groups the user built by hand come too, as [DuplicateKind.manual]
+  /// with the id of the group negated: their order is theirs (the first
+  /// item is the one to keep), and no period or ignored pair applies. An
+  /// automatic group whose items are all in one manual group is left out:
+  /// the manual group replaces it (a merge, or a group made of the same
+  /// items).
   Future<List<DuplicateGroup>> duplicateGroups(MediaSelection selection) async {
     final assets = _db.assets;
     final members = _db.duplicateMembers;
@@ -498,11 +505,44 @@ final class MediaIndexRepository {
       kinds[group.id] = group.kind;
       (items[group.id] ??= []).add(_toItem(row.readTable(assets)));
     }
+    final manual = await _manualGroups(selection);
+    final manualIds = [
+      for (final group in manual) {for (final item in group.items) item.id},
+    ];
+    return [
+      for (final MapEntry(key: id, value: members) in items.entries)
+        if (members.length > 1 &&
+            !manualIds.any((ids) => members.every((m) => ids.contains(m.id))))
+          DuplicateGroup(id: id, kind: kinds[id]!, items: bestFirst(members)),
+      ...manual,
+    ]..sort((a, b) => b.best.takenAt.compareTo(a.best.takenAt));
+  }
+
+  /// The manual groups among the items of [selection], see
+  /// [duplicateGroups].
+  Future<List<DuplicateGroup>> _manualGroups(MediaSelection selection) async {
+    final assets = _db.assets;
+    final members = _db.manualGroupItems;
+    final query =
+        _db.select(assets).join([
+            innerJoin(members, members.assetId.equalsExp(assets.id)),
+          ])
+          ..where(_matches(assets, selection) & _notTrashed(assets))
+          ..orderBy([
+            OrderingTerm.asc(members.groupId),
+            OrderingTerm.asc(members.position),
+          ]);
+    final items = <int, List<MediaItem>>{};
+    for (final row in await query.get()) {
+      (items[row.readTable(members).groupId] ??= []).add(
+        _toItem(row.readTable(assets)),
+      );
+    }
     return [
       for (final MapEntry(key: id, value: members) in items.entries)
         if (members.length > 1)
-          DuplicateGroup(id: id, kind: kinds[id]!, items: bestFirst(members)),
-    ]..sort((a, b) => b.best.takenAt.compareTo(a.best.takenAt));
+          DuplicateGroup(id: -id, kind: DuplicateKind.manual, items: members),
+    ];
   }
 
   Album _album(QueryRow row) {
