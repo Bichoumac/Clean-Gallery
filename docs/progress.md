@@ -54,7 +54,7 @@ Reported by the product owner after 1.0.0 ([issue #19](https://github.com/Bichou
 Reported on 2026-12-12 ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)). Branch `fix/issue-23-undo-snackbar-above-action-bar`.
 
 - **Done**: the group strip and the action bar are the viewer Scaffold's bottom bar, so the *Moved to trash · Undo* snackbar floats above them and several photos can be trashed in a row; the video controls get the height of the action bar and the system bar from the viewer, since the Scaffold takes the bottom inset out of the body.
-- **Known** (follow-ups [#30](https://github.com/Bichoumac/Clean-Gallery/issues/30) and [#31](https://github.com/Bichoumac/Clean-Gallery/issues/31)): in landscape on a short screen, the snackbar can cover the top bar while a group strip shows; the strip is not looked up again when the list shrinks after a trash (it shows after a swipe).
+- **Known**: in landscape on a short screen, the snackbar can cover the top bar while a group strip shows ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)); the strip is not looked up again when the list shrinks after a trash, it shows after a swipe ([issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31)).
 - **Timeline selection bar** (check asked in the issue): no change needed. Trashing from a selection closes it in the same step (`media_timeline_view.dart`), so the selection bar is gone when the snackbar shows.
 - **Left**: nothing else in the issue; checks on a device are item 46b of [testing.md](testing.md).
 
