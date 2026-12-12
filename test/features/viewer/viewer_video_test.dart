@@ -1,0 +1,112 @@
+import 'package:clean_gallery/core/media/media_thumbnail.dart';
+import 'package:clean_gallery/domain/media_item.dart';
+import 'package:clean_gallery/features/viewer/viewer_screen.dart';
+// The other viewer tests import material.dart too; the replacement package
+// is not a dependency yet.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+// A fake player platform: no other way to give the viewer a ready video.
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import '../../helpers/fakes.dart';
+import '../../helpers/pump_app.dart';
+
+/// A player platform where every video is ready at once, and nothing plays.
+class _FakeVideoPlatform extends VideoPlayerPlatform {
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> dispose(int playerId) async {}
+
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async => 1;
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => Stream.value(
+    VideoEvent(
+      eventType: VideoEventType.initialized,
+      duration: const Duration(minutes: 1),
+      size: const Size(1920, 1080),
+    ),
+  );
+
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+
+  @override
+  Future<void> play(int playerId) async {}
+
+  @override
+  Future<void> pause(int playerId) async {}
+
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+
+  @override
+  Future<Duration> getPosition(int playerId) async =>
+      const Duration(seconds: 10);
+
+  @override
+  Widget buildView(int playerId) => const SizedBox();
+
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) => const SizedBox();
+}
+
+/// A source that gives every video an address, so the page opens a player.
+class _VideoSource extends FakeMediaSource {
+  _VideoSource({required super.items});
+
+  @override
+  Future<Uri?> videoUri(MediaItem item) async =>
+      Uri.parse('content://video/${item.id}');
+}
+
+void main() {
+  testApp('the video controls stay above the action bar, 48 dp inset', (
+    tester,
+  ) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = _FakeVideoPlatform();
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    tester.view
+      ..padding = const FakeViewPadding(bottom: 144)
+      ..viewPadding = const FakeViewPadding(bottom: 144);
+    addTearDown(tester.view.reset);
+    await pumpTestApp(
+      tester,
+      media: _VideoSource(
+        items: [testItem(1, duration: const Duration(minutes: 1))],
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.smart_display_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MediaThumbnail).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ViewerScreen), findsOneWidget);
+
+    final bar = tester.getRect(find.byKey(viewerActionBarKey));
+    final slider = find.byType(Slider);
+    final mute = find.byTooltip('Mute');
+    final rotate = find.byTooltip('Rotate');
+    for (final control in [slider, mute, rotate]) {
+      expect(control, findsOneWidget);
+      expect(control.hitTestable(), findsOneWidget);
+      expect(tester.getRect(control).bottom, lessThanOrEqualTo(bar.top));
+    }
+    // And the trash button of the bar itself can still be reached.
+    expect(
+      find.byIcon(Icons.delete_outline_rounded).hitTestable(),
+      findsOneWidget,
+    );
+  });
+}

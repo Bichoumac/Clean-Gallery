@@ -82,7 +82,8 @@ void main() {
     tester.view.padding = const FakeViewPadding(bottom: 144);
     addTearDown(tester.view.resetViewPadding);
     addTearDown(tester.view.resetPadding);
-    await pumpControls(tester, const Size(1080, 2400), bottomInset: 64);
+    // The viewer gives both heights: 48 + 64 dp.
+    await pumpControls(tester, const Size(1080, 2400), bottomInset: 48 + 64);
     final screen = tester.getSize(find.byType(Scaffold));
     final slider = tester.getRect(find.byType(Slider));
     // The action bar takes 48 + 64 dp at the bottom; 16 dp of room above.

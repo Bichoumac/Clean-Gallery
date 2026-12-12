@@ -1,11 +1,11 @@
-// The other viewer tests import material.dart too; the replacement package
-// is not a dependency yet.
-// ignore_for_file: deprecated_member_use
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/router/compact_nav_bar.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
+// The other viewer tests import material.dart too; the replacement package
+// is not a dependency yet.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,13 +57,9 @@ void main() {
     find.descendant(of: snackBar, matching: find.byType(Material)).first,
   );
 
-  /// The row of actions, 64 dp high, above the system navigation bar.
-  Rect actionBar(WidgetTester tester) => tester.getRect(
-    find.descendant(
-      of: find.byType(ViewerScreen),
-      matching: find.byWidgetPredicate((w) => w is SizedBox && w.height == 64),
-    ),
-  );
+  /// The row of actions, above the system navigation bar.
+  Rect actionBar(WidgetTester tester) =>
+      tester.getRect(find.byKey(viewerActionBarKey));
 
   String shownName(WidgetTester tester) =>
       tester.widget<Text>(find.textContaining('IMG_').first).data!;
@@ -78,38 +74,40 @@ void main() {
       .then((ids) => ids!);
 
   for (final inset in [0.0, 24.0, 48.0]) {
-    testApp('the snackbar floats 8 dp above the actions, bottom inset $inset', (
-      tester,
-    ) async {
-      tester.view
-        ..padding = FakeViewPadding(bottom: inset * 3)
-        ..viewPadding = FakeViewPadding(bottom: inset * 3);
-      addTearDown(tester.view.reset);
-      await pumpTestApp(tester, media: source());
-      await openPhoto(tester, 1);
+    testApp(
+      'the snackbar floats 10 dp above the actions, bottom inset $inset',
+      (tester) async {
+        tester.view
+          ..padding = FakeViewPadding(bottom: inset * 3)
+          ..viewPadding = FakeViewPadding(bottom: inset * 3);
+        addTearDown(tester.view.reset);
+        await pumpTestApp(tester, media: source());
+        await openPhoto(tester, 1);
 
-      await tapReachable(tester, trash);
-      expect(snackBar, findsOneWidget);
-      final card = snackCard(tester);
-      final bar = actionBar(tester);
-      expect(bar.top - card.bottom, closeTo(8, 1));
-      expect(card.overlaps(tester.getRect(trash)), isFalse);
-    });
+        await tapReachable(tester, trash);
+        expect(snackBar, findsOneWidget);
+        final card = snackCard(tester);
+        final bar = actionBar(tester);
+        expect(bar.top - card.bottom, closeTo(10, 1));
+        expect(card.overlaps(tester.getRect(trash)), isFalse);
+      },
+    );
   }
 
-  testApp('the snackbar leaves the group strip free when it appears after '
-      'the trash', (tester) async {
+  testApp('the snackbar leaves the group strip free when a swipe brings it '
+      'in after the trash', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 1);
     expect(find.byType(GroupStrip), findsNothing);
 
     await tapReachable(tester, trash);
     expect(snackBar, findsOneWidget);
-    // The next photo, 3, is in a group: the strip shows with the snackbar.
-    if (find.byType(GroupStrip).evaluate().isEmpty) {
-      await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
-      await tester.pumpAndSettle();
-    }
+    // The strip does not show right after the trash: the viewer does not
+    // look for the group again when its list shrinks (a known gap). A swipe
+    // to a photo of the group, while the snackbar is still there, brings it.
+    expect(find.byType(GroupStrip), findsNothing);
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
     expect(find.byType(GroupStrip), findsOneWidget);
     expect(snackBar, findsOneWidget);
     final card = snackCard(tester);
@@ -135,8 +133,8 @@ void main() {
     expect(snackBar, findsOneWidget);
     final card = snackCard(tester);
     final nav = tester.getRect(find.byType(CompactNavBar));
-    // The default gap of 10 dp above the navigation bar, not the viewer's 8
-    // above its actions: the viewer's theme does not leak to the grid.
+    // The default gap of 10 dp above the navigation bar, and not where it
+    // was over the viewer's action bar: nothing of the viewer's layout stays.
     expect(nav.top - card.bottom, closeTo(10, 1));
     expect(card.bottom, isNot(closeTo(raised.bottom, 1)));
   });
@@ -152,13 +150,30 @@ void main() {
     expect(await trashed(tester), {'2'});
     final second = shownName(tester);
     expect(second, isNot('IMG_2.jpg'));
+    final secondId = RegExp(r'\d+').firstMatch(second)!.group(0)!;
 
     await tapReachable(tester, trash);
-    expect(await trashed(tester), hasLength(2));
+    expect(await trashed(tester), {'2', secondId});
     expect(snackBar, findsOneWidget);
 
     await tapReachable(tester, find.text('Undo'));
-    final left = await trashed(tester);
-    expect(left, {'2'});
+    expect(await trashed(tester), {'2'});
+  });
+
+  testApp('the snackbar keeps its place when the controls hide', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 1);
+    await tapReachable(tester, trash);
+    final before = snackCard(tester);
+
+    // Tap the photo: the controls fade out, the bar keeps its room.
+    await tester.tapAt(tester.getCenter(find.byType(PageView)));
+    await tester.pumpAndSettle();
+    expect(snackBar, findsOneWidget);
+    final card = snackCard(tester);
+    expect(card, before);
+    expect(actionBar(tester).top - card.bottom, closeTo(10, 1));
   });
 }

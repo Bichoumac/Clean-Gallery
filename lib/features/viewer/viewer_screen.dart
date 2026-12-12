@@ -27,19 +27,7 @@ import 'package:go_router/go_router.dart';
 
 /// The viewer is always dark. Built once: a theme is costly to build, and
 /// the viewer rebuilds during the photo's flight.
-///
-/// Its snackbars float 8 dp above the bottom bar, a little closer than the
-/// default 10 dp, as they sit over a photo rather than a list.
-final ThemeData _viewerTheme = _darkTheme();
-
-ThemeData _darkTheme() {
-  final theme = AppTheme.dark();
-  return theme.copyWith(
-    snackBarTheme: theme.snackBarTheme.copyWith(
-      insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, 8),
-    ),
-  );
-}
+final ThemeData _viewerTheme = AppTheme.dark();
 
 /// Full-screen viewer: swipe between the items of a selection.
 ///
@@ -86,7 +74,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// the bars then leave in steps, and the controls fading out moved down
   /// with them, stopping and starting again. Reset when the screen turns.
   EdgeInsets _barsPadding = EdgeInsets.zero;
-
   Orientation? _barsOrientation;
   bool _zoomed = false;
   bool _precachedInitial = false;
@@ -478,7 +465,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                     isCurrent: i == index,
                                     controlsVisible: _controlsVisible,
                                     onTap: _toggleControls,
-                                    bottomInset: _actionBarHeight,
+                                    bottomInset:
+                                        _barsPadding.bottom + _actionBarHeight,
                                   )
                                 : ZoomableImage(
                                     key: ValueKey(item.id),
@@ -665,6 +653,10 @@ class _TopBar extends StatelessWidget {
 /// Height of the [_ActionBar], above the system navigation bar.
 const _actionBarHeight = 64.0;
 
+/// Key of the row of actions, for tests to find the action bar.
+@visibleForTesting
+const viewerActionBarKey = Key('viewer-action-bar');
+
 /// The actions on the item shown, at the bottom of the screen within reach
 /// of the thumb: share, favorite, edit (photos), add to album, details,
 /// move to trash.
@@ -680,6 +672,7 @@ class _ActionBar extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: SizedBox(
+        key: viewerActionBarKey,
         height: _actionBarHeight,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

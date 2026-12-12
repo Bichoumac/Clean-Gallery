@@ -219,7 +219,7 @@ Three-column grid with a "N days" badge (black 60 % pill, bottom left) on each i
 - Top bar over a black-to-transparent gradient: back button, date (`titleMedium`), file name (`bodySmall`, 70 % white), then the actions.
 - Tapping hides the bars and the system UI (immersive mode).
 - **No accent over a photo or a video.** Video controls: 72 dp round play button, white at 22 % with a 20 px blur and a 1 dp white line at 30 %, white icon; at the bottom, position, a white slider, duration, mute and rotate over a gradient.
-- The group strip (when it shows) and the action bar form the bottom bar of the viewer's Scaffold. Snackbars float 8 dp above it, so they never cover the buttons.
+- The group strip (when it shows) and the action bar form the bottom bar of the viewer's Scaffold. Snackbars float above it with the usual 10 dp gap, so they do not cover its buttons.
 - The accent appears only on the group strip, which is an action on duplicates: *Best* pill, frame of the photo shown, *Keep*.
 
 ## Motion
