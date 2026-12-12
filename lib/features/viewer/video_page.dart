@@ -24,12 +24,12 @@ class VideoPage extends ConsumerStatefulWidget {
     required this.isCurrent,
     required this.controlsVisible,
     required this.onTap,
-    this.bottomInset = 0,
+    required this.bottomInset,
     super.key,
   });
 
-  /// Room left at the bottom for the viewer's action bar, above which the
-  /// progress bar sits.
+  /// Room left at the bottom for the viewer's action bar and the system
+  /// navigation bar, above which the progress bar sits.
   final double bottomInset;
 
   /// Video to play.
@@ -160,7 +160,8 @@ class VideoControls extends StatefulWidget {
   /// Player the controls drive.
   final VideoPlayerController controller;
 
-  /// Room left below the progress bar, for the viewer's action bar.
+  /// Room left below the progress bar: the viewer's action bar and the
+  /// system navigation bar under it.
   final double bottomInset;
 
   @override
@@ -242,17 +243,17 @@ class _VideoControlsState extends State<VideoControls> {
                   ),
                 ),
                 // Above the viewer's action bar, which sits above the system
-                // navigation bar: the three heights add up. (A SafeArea
-                // minimum took the larger of them, and the slider ended up
-                // under the action bar, hard to drag.)
+                // navigation bar: [VideoControls.bottomInset] is both heights
+                // added up. The viewer gives the bottom inset; it is not read
+                // from the MediaQuery, as viewPadding.bottom is zero in the
+                // viewer's body. (A SafeArea minimum took the larger of the
+                // two, and the slider ended up under the action bar.)
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     16 + MediaQuery.viewPaddingOf(context).left,
                     0,
                     8 + MediaQuery.viewPaddingOf(context).right,
-                    MediaQuery.viewPaddingOf(context).bottom +
-                        widget.bottomInset +
-                        _gapAboveActions,
+                    widget.bottomInset + _gapAboveActions,
                   ),
                   // Fixed height: the Slider otherwise takes all the height
                   // it is given, which put the bar in the middle of the

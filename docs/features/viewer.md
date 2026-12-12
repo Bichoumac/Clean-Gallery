@@ -2,7 +2,7 @@
 
 Full-screen photo and video viewer, opened from any grid.
 
-Last updated: 2026-11-04 — Visual refresh
+Last updated: 2026-12-12 — Issue #23
 
 ## Purpose
 
@@ -14,14 +14,14 @@ Show one item at a time, full screen, with swiping between the items of the grid
 2. Swipe left or right to move between items, in the grid's order, including its sort and date filter.
 3. Pinch, or double-tap, to zoom a photo; double-tap again to fit. Swiping is disabled while zoomed.
 4. Tap once to hide or show the controls and the system bars. The controls fade in place: they keep the room of the system bars while those are hidden, so they do not move as the bars leave.
-5. Videos start playing when they become the current page and pause when swiped away. Controls: play/pause/replay, progress bar with seeking, mute, rotate. The progress bar follows the finger and the video seeks when it is lifted. It sits 16 dp above the action bar, itself above the system navigation bar.
+5. Videos start playing when they become the current page and pause when swiped away. Controls: play/pause/replay, progress bar with seeking, mute, rotate. The progress bar follows the finger and the video seeks when it is lifted. It sits 16 dp above the action bar, itself above the system navigation bar: the viewer gives the controls the height of both, because `viewPadding.bottom` is zero in the body of its Scaffold.
 6. **Video gestures** (product owner, 2026-11-08, [video_gestures.dart](../../lib/features/viewer/video_gestures.dart)), each showing its value in a pill while it lasts:
    - sliding up or down on the left half sets the brightness of the app's window only; it goes back to the system's when the video is left;
    - sliding up or down on the right half sets the device's media volume, without the system's volume panel;
    - a double tap on the right half jumps 10 s forward, on the left half 10 s back; each further tap in a row on the same side adds 10 s (+20 s, +30 s…);
    - sliding left or right in the top quarter of the video sets the speed, from 0.25× to 2× in steps of 0.25 every 40 dp. There a horizontal slide does not move to the next item; lower down it does;
    - a single tap shows or hides the controls at once (product owner: no delay). A second tap within 300 ms makes a double tap, which jumps and puts the controls back as they were.
-7. The top bar shows the back button, date and file name, and for photos **Scan a document** ([scan.md](scan.md)); after saving, the viewer shows the page. The **actions** are at the bottom, within reach of the thumb (product owner, 2026-10-28): **share**, **favorite**, **edit** (photos only, the [editor](editor.md); after saving, the viewer shows the new photo), **add to album** ([user-albums.md](user-albums.md)), **details** (the [info panel](#info-panel)), **move to trash** (with *Undo*); after trashing, the next item is shown, and the viewer closes when nothing is left.
+7. The top bar shows the back button, date and file name, and for photos **Scan a document** ([scan.md](scan.md)); after saving, the viewer shows the page. The **actions** are at the bottom, within reach of the thumb (product owner, 2026-10-28): **share**, **favorite**, **edit** (photos only, the [editor](editor.md); after saving, the viewer shows the new photo), **add to album** ([user-albums.md](user-albums.md)), **details** (the [info panel](#info-panel)), **move to trash** (with *Undo*); after trashing, the next item is shown, and the viewer closes when nothing is left. The group strip (when it shows) and the action bar are the Scaffold's bottom bar, so the *Moved to trash · Undo* snackbar floats above them, with the usual 10 dp gap, whether or not the strip is there: the trash button stays free, several photos can be trashed in a row, and *Undo* still restores the last one. The bar keeps its place while the controls are hidden, and so does the snackbar. Known limit: in landscape on a short screen, the snackbar can cover the top bar while a group strip shows.
 8. Back returns to the grid.
 9. **A photo in a duplicate group** (identical copies, burst or similar photos): the [group strip](#group-strip) at the bottom.
 
@@ -32,7 +32,7 @@ Asked by the product owner on 2026-10-28: sort a group of duplicates without lea
 - When the photo shown is in a duplicate group, above the action bar, the bottom of the screen shows *N duplicates · tap to compare* and the group's thumbnails in a row that scrolls sideways, the suggested one first with an accent **Best** pill (the duplicates screen's best pick, see [duplicates.md](duplicates.md)), the photo shown in an accent frame.
 - **Tap a thumbnail**: the viewer shows that photo. A copy outside the grid's list (e.g. a WhatsApp copy while browsing Camera) opens in a viewer of its own, in place of this one.
 - **Trash** (outlined) moves the photo shown to the app trash and shows the next one of the group still to sort; **Keep** (accent) puts a check on it and shows the next one. Going round the group, then staying put once everything is sorted.
-- Trashed photos stay in the strip, dimmed with a trash icon; tapping one restores it. **Undo** (left of the buttons) restores the last one. No snack bar: it would cover the buttons.
+- Trashed photos stay in the strip, dimmed with a trash icon; tapping one restores it. **Undo** (left of the buttons) restores the last one. No snack bar: *Undo* is the strip's own button.
 - The strip keeps the group as it was when the viewer reached it, so it stays while its photos go to the trash (a group of one is no longer a group). Swiping to a photo outside the group looks its group up again; kept checks are forgotten then (they are not saved).
 - It hides with the other controls (tap the photo), and is not shown on videos, whose playback controls are at the bottom.
 - An item in a certain group and a similar group shows its certain group (`groupsByItem`, as the stacks of the timelines).
@@ -93,7 +93,9 @@ The brief: "a bottom sheet that slides up with a translucent blurred background 
 - [viewer_test.dart](../../test/features/viewer/viewer_test.dart): swipe left and right (fling and slow drag), pinch then pan without changing page, double-tap back to fit, top bar height.
 - [info_panel_test.dart](../../test/features/viewer/info_panel_test.dart): pulling the panel down closes it, a short slow pull does not, the panel with camera settings and location, the location reached at the end and opening a map, the notes for missing camera data and location permission, the quality row, value formats.
 - [group_strip_test.dart](../../test/features/viewer/group_strip_test.dart): the strip of a grouped photo with its Best pill, none outside a group, a thumbnail showing its photo, Trash then Undo, Keep.
-- [video_controls_test.dart](../../test/features/viewer/video_controls_test.dart): progress bar at the bottom and play button centered, in portrait and landscape (the bar was in the middle of the screen because `Slider` takes all the height it is given).
+- [video_controls_test.dart](../../test/features/viewer/video_controls_test.dart): progress bar at the bottom and play button centered, in portrait and landscape (the bar was in the middle of the screen because `Slider` takes all the height it is given), and 16 dp above the inset the viewer gives it (action bar and navigation bar), with nothing added.
+- [viewer_video_test.dart](../../test/features/viewer/viewer_video_test.dart): in the viewer, with a fake player and a 48 dp navigation bar, the progress bar, mute and rotate buttons clear the action bar and can be tapped.
+- [viewer_snackbar_test.dart](../../test/features/viewer/viewer_snackbar_test.dart): the *Undo* snackbar is 10 dp above the action bar with a 0, 24 and 48 dp navigation bar and keeps its place when the controls hide; it clears the group strip when a swipe brings the strip in; it is not raised on the grid after the viewer closes; a second photo can be trashed and *Undo* restores the last.
 - Video playback, zoom gestures and Hero transitions are checked on a device ([testing.md](../testing.md#m1--to-verify-on-a-device)).
 
 ## Known limitations / future work

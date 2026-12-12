@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-11-11 — Release 1.1.0
+Last updated: 2026-12-12 — Issue #23
 
 ## Milestones
 
@@ -24,6 +24,7 @@ Last updated: 2026-11-11 — Release 1.1.0
 | — | Page transitions: tabs, pages, tiles, back gesture, viewer | Merged into `main` (PR #15, 2026-11-08), confirmed on the phone with the video gestures ([checks](testing.md#page-transitions--to-verify-on-a-device)) |
 | M12 | Polish and release preparation (was M9) | Merged into `main` (PR #17, 2026-11-09); **1.0.0 released** on 2026-11-09, see [below](#m12--polish-and-release-preparation) |
 | — | Issue #19 (sliders, similar photo tolerance, duplicate period) and blurry thumbnails | Merged into `main` (PR #21, 2026-11-11); **1.1.0 released** the same day, see [below](#issue-19-and-blurry-thumbnails) |
+| — | Issue #23 (Undo snackbar over the viewer's action bar) | Branch `fix/issue-23-undo-snackbar-above-action-bar`, PR #29, see [below](#issue-23-undo-snackbar-and-the-viewers-bottom-bar) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
 M8 to M10 were added at the product owner's request on 2026-11-01; monetization and polish moved from M8 and M9.
@@ -47,6 +48,15 @@ Reported by the product owner after 1.0.0 ([issue #19](https://github.com/Bichou
 - **Left**: nothing in the issue.
 - **On the phone** (2026-11-11): all checks confirmed, except slower thumbnails, measured and fixed (sharp versions in their own lane); the fix and the new color picker confirmed the same day ([checks](testing.md#issue-19-and-blurry-thumbnails--to-verify-on-a-device), items 14 to 17).
 - **Also asked on 2026-11-11**: more colors in the editor, with a precise picker ([editor.md](features/editor.md)).
+
+## Issue #23: Undo snackbar and the viewer's bottom bar
+
+Reported on 2026-12-12 ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)). Branch `fix/issue-23-undo-snackbar-above-action-bar`.
+
+- **Done**: the group strip and the action bar are the viewer Scaffold's bottom bar, so the *Moved to trash · Undo* snackbar floats above them and several photos can be trashed in a row; the video controls get the height of the action bar and the system bar from the viewer, since `viewPadding.bottom` is zero in the body of the viewer's Scaffold.
+- **Known**: in landscape on a short screen, the snackbar can cover the top bar while a group strip shows ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)); the strip is not looked up again when the list shrinks after a trash, it shows after a swipe ([issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31)).
+- **Timeline selection bar** (check asked in the issue): no change needed. Trashing from a selection closes it in the same step (`media_timeline_view.dart`), so the selection bar is gone when the snackbar shows.
+- **Left**: nothing else in the issue; checks on a device are item 46b of [testing.md](testing.md).
 
 ## M12 — Polish and release preparation
 

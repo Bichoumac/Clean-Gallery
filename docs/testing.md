@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-12 — Issue #23
 
 ## Commands
 
@@ -79,7 +79,9 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 | [sort_filter_test.dart](../test/features/library/sort_filter_test.dart) | Date ranges and presets, plain rows, sort by name, date preset and chip removal, empty period, viewer order, per-tab state. |
 | [fast_scroller_test.dart](../test/features/library/fast_scroller_test.dart) | Thumb visibility, drag jump with month bubble, size bubble, short lists, size formatting. |
 | [viewer_test.dart](../test/features/viewer/viewer_test.dart) | Swipe both ways, pinch then pan without page change, double-tap back, top bar height. |
-| [video_controls_test.dart](../test/features/viewer/video_controls_test.dart) | Video progress bar at the bottom, play button centered, portrait and landscape. |
+| [viewer_snackbar_test.dart](../test/features/viewer/viewer_snackbar_test.dart) | Undo snackbar 10 dp above the action bar with a 0, 24 and 48 dp navigation bar, kept when the controls hide, clear of the group strip after a swipe, not raised on the grid after the viewer closes, second photo trashed and Undo restores the last (issue #23). |
+| [viewer_video_test.dart](../test/features/viewer/viewer_video_test.dart) | In the viewer, with a fake player and a 48 dp navigation bar: progress bar, mute and rotate clear the action bar and can be tapped (issue #23). |
+| [video_controls_test.dart](../test/features/viewer/video_controls_test.dart) | Video progress bar at the bottom and play button centered, in portrait and landscape; the progress bar sits 16 dp above the inset the viewer gives (action bar and navigation bar), with nothing added. |
 | [trash_repository_test.dart](../test/core/database/trash_repository_test.dart) | Trash order and expiry, live ids, restore, forget, duplicates, days left. |
 | [app_settings_test.dart](../test/core/settings/app_settings_test.dart) | Default, stored and invalid settings, similarity and cleanup settings; sort encoding; view keys. |
 | [trash_flow_test.dart](../test/features/trash/trash_flow_test.dart) | Trash from the viewer with undo, Trash page, restore, delete for good, declined prompt, expiry offer, silent purge, Trash album count. |
@@ -418,6 +420,7 @@ First editor test on the Galaxy A54, reported by the product owner on 2026-10-28
 | --- | --- | --- |
 | 45 | Open a photo | Share, favorite, edit, details and trash in a bar at the bottom; back, date and name at the top. |
 | 46 | A video; a photo of a duplicate group | The progress bar sits above the action bar; the group strip too. |
+| 46b | Viewer, *Move to trash* twice in a row (issue #23) | The *Undo* snackbar floats above the action bar and the group strip, the trash button stays tappable, *Undo* brings back the last photo. In landscape on a short screen it can cover the top bar while a group strip shows (known). |
 | 47 | Editor → *Réglages*, move a slider fast, back and forth | The preview follows at once, from the first move. |
 | 48 | *Dessiner*: pick a color and a width, draw; *Annuler* | Lines follow the finger; Undo removes the last one. Then rotate in *Recadrer*: the drawing turns with the photo. |
 | 49 | Crop, adjust and draw, then **Enregistrer → Enregistrer une copie** | The editor closes, *Copie enregistrée*, the viewer shows the new photo: same crop, colors and drawing as the preview, sharp. The original is still there next to it. |

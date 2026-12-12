@@ -2,7 +2,7 @@
 
 Visual identity of Clean Gallery, **Éclat Soleil**: palette, typography, shapes, components, motion and logo. The interface disappears around the photos and shows its character only where there are none.
 
-Last updated: 2026-11-04 — Visual refresh
+Last updated: 2026-12-12 — Issue #23
 
 Why this direction: [ADR 0028](decisions/0028-warm-eclat-identity.md). The mockups show an earlier yellow accent; the values here are the current ones. Built as described in the [visual refresh](visual-refresh.md).
 
@@ -195,7 +195,7 @@ Albums and Stats use tiles instead of lists: two columns, 10 dp apart, with some
 - Long press a thumbnail to start; drag without lifting to select a range; tap to add or remove.
 - Selected cell: shrunk by 10 dp with 14 dp corners and a 22 dp accent check top left; other cells show a white ring.
 - The navigation bar is replaced by the **selection bar** at the same place and size: close, "N selected", then up to four action icons (share, favorite, trash; restore and delete for good in the trash); beyond four actions, the fourth place is a **More** menu (⋮) with the rest (add to album, select all…).
-- **Snackbars** float above the bar; those with a button (Undo, Open) close by themselves like the others (`persist: false`), so they never hide the bar for long.
+- Snackbars with a button (Undo, Open) close by themselves like the others (`persist: false`), so they never hide the bar for long.
 
 ## Album tiles
 
@@ -219,6 +219,7 @@ Three-column grid with a "N days" badge (black 60 % pill, bottom left) on each i
 - Top bar over a black-to-transparent gradient: back button, date (`titleMedium`), file name (`bodySmall`, 70 % white), then the actions.
 - Tapping hides the bars and the system UI (immersive mode).
 - **No accent over a photo or a video.** Video controls: 72 dp round play button, white at 22 % with a 20 px blur and a 1 dp white line at 30 %, white icon; at the bottom, position, a white slider, duration, mute and rotate over a gradient.
+- The group strip (when it shows) and the action bar form the bottom bar of the viewer's Scaffold. Snackbars float above it with the usual 10 dp gap, so they do not cover its buttons.
 - The accent appears only on the group strip, which is an action on duplicates: *Best* pill, frame of the photo shown, *Keep*.
 
 ## Motion

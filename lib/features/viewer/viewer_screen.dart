@@ -352,6 +352,65 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
             // would lay the photo out above it, and the photo would land high
             // then jump down as the keyboard closes.
             resizeToAvoidBottomInset: false,
+            // The group strip, then the actions. Laid out by the Scaffold as
+            // its bottom bar (the body runs behind it), so a snackbar floats
+            // above them (above the strip too, when it shows) and the trash
+            // button stays free. The bar keeps its height while the controls
+            // fade out.
+            extendBody: true,
+            bottomNavigationBar: items.isEmpty
+                ? null
+                : _FadesWithPull(
+                    pull: _pull,
+                    child: IgnorePointer(
+                      ignoring: !_controlsVisible,
+                      child: AnimatedOpacity(
+                        opacity: _controlsVisible ? 1 : 0,
+                        duration: AppMotion.of(context, AppMotion.standard),
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [Colors.black54, Colors.transparent],
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Not over a video's playback controls.
+                              if (group != null &&
+                                  shown != null &&
+                                  !shown.isVideo)
+                                GroupStrip(
+                                  group: group,
+                                  current: inGroup ? shown.id : '',
+                                  kept: _kept,
+                                  trashed: _trashed,
+                                  onOpen: (item) => _open(item, items),
+                                  onRestore: (item) =>
+                                      unawaited(_restore(item)),
+                                  onKeep: inGroup
+                                      ? () => _keep(shown, items)
+                                      : null,
+                                  onTrash: inGroup
+                                      ? () => unawaited(_trash(shown))
+                                      : null,
+                                  onUndo: _trashLog.isEmpty
+                                      ? null
+                                      : () =>
+                                            unawaited(_restore(_trashLog.last)),
+                                ),
+                              _ActionBar(
+                                item: items[index],
+                                onEdit: () => _edit(items[index]),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
             body: items.isEmpty
                 ? const ColoredBox(
                     color: Colors.black,
@@ -407,7 +466,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                     isCurrent: i == index,
                                     controlsVisible: _controlsVisible,
                                     onTap: _toggleControls,
-                                    bottomInset: _actionBarHeight,
+                                    bottomInset:
+                                        _barsPadding.bottom + _actionBarHeight,
                                   )
                                 : ZoomableImage(
                                     key: ValueKey(item.id),
@@ -438,71 +498,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                               child: _TopBar(
                                 item: items[index],
                                 onScan: () => _scanDocument(items[index]),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // The group strip, then the actions, pinned to the
-                      // bottom with their own height like the top bar.
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _FadesWithPull(
-                          pull: _pull,
-                          child: IgnorePointer(
-                            ignoring: !_controlsVisible,
-                            child: AnimatedOpacity(
-                              opacity: _controlsVisible ? 1 : 0,
-                              duration: AppMotion.of(
-                                context,
-                                AppMotion.standard,
-                              ),
-                              child: DecoratedBox(
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [
-                                      Colors.black54,
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Not over a video's playback controls.
-                                    if (group != null &&
-                                        shown != null &&
-                                        !shown.isVideo)
-                                      GroupStrip(
-                                        group: group,
-                                        current: inGroup ? shown.id : '',
-                                        kept: _kept,
-                                        trashed: _trashed,
-                                        onOpen: (item) => _open(item, items),
-                                        onRestore: (item) =>
-                                            unawaited(_restore(item)),
-                                        onKeep: inGroup
-                                            ? () => _keep(shown, items)
-                                            : null,
-                                        onTrash: inGroup
-                                            ? () => unawaited(_trash(shown))
-                                            : null,
-                                        onUndo: _trashLog.isEmpty
-                                            ? null
-                                            : () => unawaited(
-                                                _restore(_trashLog.last),
-                                              ),
-                                      ),
-                                    _ActionBar(
-                                      item: items[index],
-                                      onEdit: () => _edit(items[index]),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ),
                           ),
@@ -659,6 +654,10 @@ class _TopBar extends StatelessWidget {
 /// Height of the [_ActionBar], above the system navigation bar.
 const _actionBarHeight = 64.0;
 
+/// Key of the row of actions, for tests to find the action bar.
+@visibleForTesting
+const viewerActionBarKey = Key('viewer-action-bar');
+
 /// The actions on the item shown, at the bottom of the screen within reach
 /// of the thumb: share, favorite, edit (photos), add to album, details,
 /// move to trash.
@@ -674,6 +673,7 @@ class _ActionBar extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: SizedBox(
+        key: viewerActionBarKey,
         height: _actionBarHeight,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
