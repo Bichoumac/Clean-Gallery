@@ -27,7 +27,19 @@ import 'package:go_router/go_router.dart';
 
 /// The viewer is always dark. Built once: a theme is costly to build, and
 /// the viewer rebuilds during the photo's flight.
-final ThemeData _viewerTheme = AppTheme.dark();
+///
+/// Its snackbars float 8 dp above the bottom bar, a little closer than the
+/// default 10 dp, as they sit over a photo rather than a list.
+final ThemeData _viewerTheme = _darkTheme();
+
+ThemeData _darkTheme() {
+  final theme = AppTheme.dark();
+  return theme.copyWith(
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, 8),
+    ),
+  );
+}
 
 /// Full-screen viewer: swipe between the items of a selection.
 ///
@@ -75,8 +87,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// with them, stopping and starting again. Reset when the screen turns.
   EdgeInsets _barsPadding = EdgeInsets.zero;
 
-  /// The group strip and the actions at the bottom.
-  final GlobalKey _bottomKey = GlobalKey();
   Orientation? _barsOrientation;
   bool _zoomed = false;
   bool _precachedInitial = false;
@@ -203,14 +213,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     unawaited(HapticFeedback.selectionClick());
     setState(() => _kept = {..._kept, item.id});
     if (_nextToSort(item.id) case final next?) _open(next, items);
-  }
-
-  /// Height of the group strip and the actions, so a snackbar can sit above
-  /// them. Zero while the controls are hidden.
-  double _bottomBarsHeight() {
-    if (!_controlsVisible) return 0;
-    final box = _bottomKey.currentContext?.findRenderObject();
-    return box is RenderBox && box.hasSize ? box.size.height : 0;
   }
 
   Future<void> _trash(MediaItem item) async {
@@ -363,6 +365,64 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
             // would lay the photo out above it, and the photo would land high
             // then jump down as the keyboard closes.
             resizeToAvoidBottomInset: false,
+            // The group strip, then the actions. In the Scaffold's bottom bar,
+            // not over the body, so a snackbar floats above them (above the
+            // strip too, when it shows) and the trash button stays free. The
+            // bar keeps its height while the controls fade out.
+            extendBody: true,
+            bottomNavigationBar: items.isEmpty
+                ? null
+                : _FadesWithPull(
+                    pull: _pull,
+                    child: IgnorePointer(
+                      ignoring: !_controlsVisible,
+                      child: AnimatedOpacity(
+                        opacity: _controlsVisible ? 1 : 0,
+                        duration: AppMotion.of(context, AppMotion.standard),
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [Colors.black54, Colors.transparent],
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Not over a video's playback controls.
+                              if (group != null &&
+                                  shown != null &&
+                                  !shown.isVideo)
+                                GroupStrip(
+                                  group: group,
+                                  current: inGroup ? shown.id : '',
+                                  kept: _kept,
+                                  trashed: _trashed,
+                                  onOpen: (item) => _open(item, items),
+                                  onRestore: (item) =>
+                                      unawaited(_restore(item)),
+                                  onKeep: inGroup
+                                      ? () => _keep(shown, items)
+                                      : null,
+                                  onTrash: inGroup
+                                      ? () => unawaited(_trash(shown))
+                                      : null,
+                                  onUndo: _trashLog.isEmpty
+                                      ? null
+                                      : () =>
+                                            unawaited(_restore(_trashLog.last)),
+                                ),
+                              _ActionBar(
+                                item: items[index],
+                                onEdit: () => _edit(items[index]),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
             body: items.isEmpty
                 ? const ColoredBox(
                     color: Colors.black,
@@ -449,73 +509,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                               child: _TopBar(
                                 item: items[index],
                                 onScan: () => _scanDocument(items[index]),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // The group strip, then the actions, pinned to the
-                      // bottom with their own height like the top bar.
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _FadesWithPull(
-                          pull: _pull,
-                          child: IgnorePointer(
-                            ignoring: !_controlsVisible,
-                            child: AnimatedOpacity(
-                              opacity: _controlsVisible ? 1 : 0,
-                              duration: AppMotion.of(
-                                context,
-                                AppMotion.standard,
-                              ),
-                              child: DecoratedBox(
-                                key: _bottomKey,
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [
-                                      Colors.black54,
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Not over a video's playback controls.
-                                    if (group != null &&
-                                        shown != null &&
-                                        !shown.isVideo)
-                                      GroupStrip(
-                                        group: group,
-                                        current: inGroup ? shown.id : '',
-                                        kept: _kept,
-                                        trashed: _trashed,
-                                        onOpen: (item) => _open(item, items),
-                                        onRestore: (item) =>
-                                            unawaited(_restore(item)),
-                                        onKeep: inGroup
-                                            ? () => _keep(shown, items)
-                                            : null,
-                                        onTrash: inGroup
-                                            ? () => unawaited(_trash(shown))
-                                            : null,
-                                        onUndo: _trashLog.isEmpty
-                                            ? null
-                                            : () => unawaited(
-                                                _restore(_trashLog.last),
-                                              ),
-                                      ),
-                                    _ActionBar(
-                                      item: items[index],
-                                      snackBarOffset: _bottomBarsHeight,
-                                      onEdit: () => _edit(items[index]),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ),
                           ),
@@ -676,17 +669,10 @@ const _actionBarHeight = 64.0;
 /// of the thumb: share, favorite, edit (photos), add to album, details,
 /// move to trash.
 class _ActionBar extends ConsumerWidget {
-  const _ActionBar({
-    required this.item,
-    required this.onEdit,
-    required this.snackBarOffset,
-  });
+  const _ActionBar({required this.item, required this.onEdit});
 
   final MediaItem item;
   final VoidCallback onEdit;
-
-  /// Height to keep free above the bottom of the screen for a snackbar.
-  final double Function() snackBarOffset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -738,9 +724,7 @@ class _ActionBar extends ConsumerWidget {
             IconButton(
               tooltip: l10n.actionTrash,
               color: Colors.white,
-              onPressed: () => trashWithUndo(context, ref, [
-                item,
-              ], bottomOffset: snackBarOffset()),
+              onPressed: () => trashWithUndo(context, ref, [item]),
               icon: const Icon(Icons.delete_outline_rounded),
             ),
           ],

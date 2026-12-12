@@ -6,6 +6,10 @@ Last updated: 2026-11-11 — Release 1.1.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Undo snackbar over the viewer's action bar** ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)): after *Move to trash* in the viewer, the *Moved to trash · Undo* snackbar hid the trash button, so several photos could not be trashed in a row. The group strip and the action bar are now the viewer's bottom bar, and the snackbar floats 8 dp above them.
+
 ## [1.1.0] — 2026-11-11
 
 Second release: issue #19, sharper thumbnails and more colors in the editor.

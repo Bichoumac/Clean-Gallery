@@ -100,16 +100,11 @@ final class MediaActions {
 }
 
 /// Moves [items] to the trash and shows a snackbar to undo it.
-///
-/// A [bottomOffset] above zero floats the snackbar that far above the bottom
-/// of the screen, for a screen with its own bars drawn over the content (the
-/// viewer): the snackbar then leaves them free to tap.
 Future<void> trashWithUndo(
   BuildContext context,
   WidgetRef ref,
-  List<MediaItem> items, {
-  double bottomOffset = 0,
-}) async {
+  List<MediaItem> items,
+) async {
   if (items.isEmpty) return;
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -121,10 +116,6 @@ Future<void> trashWithUndo(
       SnackBar(
         // With an action, it would stay until closed.
         persist: false,
-        behavior: bottomOffset > 0 ? SnackBarBehavior.floating : null,
-        margin: bottomOffset > 0
-            ? EdgeInsets.fromLTRB(16, 0, 16, bottomOffset + 8)
-            : null,
         content: Text(l10n.trashedSnack(items.length)),
         action: SnackBarAction(
           label: l10n.actionUndo,

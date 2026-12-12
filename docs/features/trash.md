@@ -10,7 +10,7 @@ Deleting from the viewer, a selection or (later) cleanup tools never removes a f
 
 ## User flows
 
-1. **Move to trash** from the viewer (top bar) or a selection (selection bar): the items disappear and a snackbar offers *Undo*. In the viewer the snackbar floats above the action bar, so repeated trashing works.
+1. **Move to trash** from the viewer (trash button in the bottom action bar) or a selection (selection bar): the items disappear and a snackbar offers *Undo*. In the viewer the snackbar floats 8 dp above the bottom bar (the action bar, and the group strip above it when it shows), so the trash button stays free and several photos can be trashed in a row.
 2. **Albums → Trash**: grid of trashed items with the days left on each.
 3. Tap items to select them, then **Restore** or **Delete for good**; or **Empty trash** at the top.
 4. **Delete for good**: the app asks for confirmation, then Android shows one system confirmation for the whole batch (none with "Media management").
