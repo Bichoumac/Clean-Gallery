@@ -121,6 +121,7 @@ class AppDatabase extends _$AppDatabase {
         // Groups built by hand (issue #24).
         await m.createTable(manualGroups);
         await m.createTable(manualGroupItems);
+        await m.createIndex(manualGroupItemsAsset);
       }
       if (from == 3) {
         // Analysis version 3 only adds the contrast, and the contrast only

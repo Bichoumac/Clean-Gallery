@@ -87,6 +87,7 @@ final class MediaActions {
       _ref.read(deletedIdsProvider.notifier).add(ids);
       await _ref.read(trashRepositoryProvider).forget(ids);
       await _ref.read(userAlbumRepositoryProvider).forget(ids);
+      await _ref.read(manualGroupRepositoryProvider).forget(ids);
       _ref.read(mediaIndexProvider.notifier).changed();
     }
     return done;

@@ -76,7 +76,9 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
     final scan = ref.watch(duplicateScanProvider);
     final scanning = scan.running;
     final changes = ref.watch(duplicateSelectionProvider(scope));
-    final all = groups.value ?? const <DuplicateGroup>[];
+    final all = withoutCoveredGroups(groups.value ?? const <DuplicateGroup>[]);
+    // A group merged or ungrouped meanwhile cannot stay ticked.
+    _marked.retainAll({for (final group in all) group.id});
     final counts = {
       for (final kind in DuplicateKind.values)
         kind: all.where((g) => g.kind == kind).length,
@@ -105,11 +107,8 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
         }
       }
     }
-    // An item can be in a certain group and a similar group: count it once.
-    final picked = {
-      for (final group in shown)
-        for (final item in pickedItems(changes, group)) item.id: item,
-    }.values.toList();
+    // An item in several groups is trashed only if it is picked in each.
+    final picked = itemsToTrash(shown, (group) => pickedIn(changes, group));
     final kinds = counts.values.where((n) => n > 0).length;
     // Chips only help when there is more than one kind to choose from, or
     // to go back to all of them.
@@ -170,7 +169,7 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
       body: Column(
         children: [
           // Says why photos of other dates are missing (issue #19).
-          if (period != null)
+          if (period != null && _kind != DuplicateKind.manual)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Align(
@@ -483,22 +482,29 @@ class _GroupCard extends ConsumerWidget {
               children: [
                 if (group.kind == DuplicateKind.similar)
                   TextButton(
-                    onPressed: () => _notDuplicates(context, ref),
+                    onPressed: merging
+                        ? null
+                        : () => _notDuplicates(context, ref),
                     child: Text(l10n.duplicatesNotDuplicates),
                   ),
                 if (group.isManual)
                   TextButton(
-                    onPressed: () => unawaited(ungroup(context, ref, group)),
+                    onPressed: merging
+                        ? null
+                        : () => unawaited(ungroup(context, ref, group)),
                     child: Text(l10n.duplicatesUngroup),
                   )
                 else
                   TextButton(
-                    onPressed: () =>
-                        unawaited(addToManualGroup(context, ref, group.items)),
+                    onPressed: merging
+                        ? null
+                        : () => unawaited(
+                            addToManualGroup(context, ref, group.items),
+                          ),
                     child: Text(l10n.actionAddToGroup),
                   ),
                 TextButton.icon(
-                  onPressed: toTrash.isEmpty
+                  onPressed: merging || toTrash.isEmpty
                       ? null
                       : () => trashWithUndo(context, ref, toTrash),
                   icon: const Icon(Icons.delete_outline_rounded),

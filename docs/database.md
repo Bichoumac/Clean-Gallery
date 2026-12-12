@@ -101,10 +101,10 @@ Two tables, `manual_groups` and `manual_group_items` ([tables.dart](../lib/core/
 | Column | Type | Notes |
 | --- | --- | --- |
 | `group_id` | INTEGER FK → `manual_groups.id` | Cascade delete: deleting a group removes its list, never the files |
-| `asset_id` | INTEGER FK → `assets.id` | Cascade delete: an item deleted for good leaves every group |
-| `position` | INTEGER | Order in the group from 0; the item at 0 carries the **Best** badge |
+| `asset_id` | INTEGER | MediaStore id. **Not** a foreign key, as in `user_album_items`: items that leave the index without leaving the device (limited access, rebuilt index) stay in their groups and are simply not shown; a sync that drops an item from the index does not delete its rows. Items deleted for good are removed by `ManualGroupRepository.forget` |
+| `position` | INTEGER | Order in the group; the first item carries the **Best** badge. A new item gets the largest position plus one, so positions stay distinct after removals (gaps are kept) |
 
-Primary key: (`group_id`, `asset_id`): an item is in a group once. An item can be in several groups, manual or analysed ([features/duplicates.md](features/duplicates.md#manual-groups)). No index on these tables.
+Primary key: (`group_id`, `asset_id`): an item is in a group once. An item can be in several groups, manual or analysed ([features/duplicates.md](features/duplicates.md#manual-groups)). Index `manual_group_items_asset` on `asset_id`.
 
 ### `trash_entries`
 
@@ -273,4 +273,4 @@ Every schema change:
 | 6 | M8 | Tables `user_albums` and `user_album_items`, index `user_album_items_asset`. |
 | 7 | M9 | Tables `slideshows`, `slideshow_items`, `memories` and `rituals`, index `slideshow_items_asset`. |
 | 2 | M3 | Media index: `assets.bucket_id`, `taken_at`, `media_revision`; indexes `assets_taken_at`, `assets_bucket_id`. The table is rebuilt (`alterTable`): rows written by the M2 trash move their date from `capture_at` to `taken_at`, since `capture_at` is now reserved for the engine. |
-| 8 | Issue #24 | Tables `manual_groups` and `manual_group_items` (manual duplicate groups). Nothing is read again; the analysis's tables are unchanged. |
+| 8 | Issue #24 | Tables `manual_groups` and `manual_group_items`, index `manual_group_items_asset` (manual duplicate groups). Nothing is read again; the analysis's tables are unchanged. |

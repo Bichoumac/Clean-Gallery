@@ -187,7 +187,8 @@ void main() {
         NativeDatabase.memory(
           setup: (raw) {
             // The tables of version 7 the data lives in, as Drift created
-            // them, with an item in the trash and an automatic group.
+            // them, with an item in the trash, an item in a user album and
+            // an automatic group.
             raw
               ..execute(
                 'CREATE TABLE "assets" ("id" INTEGER NOT NULL, '
@@ -222,7 +223,27 @@ void main() {
                 "taken_at) VALUES (7, 'Camera', 'DCIM/Camera/', 'a.jpg', "
                 "'image/jpeg', 'photo', 10, 4, 3, 100, 200)",
               )
+              ..execute(
+                'CREATE TABLE "trash_entries" ("asset_id" INTEGER NOT NULL '
+                'REFERENCES assets (id) ON DELETE CASCADE, '
+                '"trashed_at" INTEGER NOT NULL, "expires_at" INTEGER NOT NULL, '
+                '"original_folder" TEXT NOT NULL, PRIMARY KEY ("asset_id"))',
+              )
+              ..execute(
+                'CREATE TABLE "user_albums" ("id" INTEGER NOT NULL PRIMARY KEY '
+                'AUTOINCREMENT, "name" TEXT NOT NULL, '
+                '"cover_asset_id" INTEGER NULL, "created_at" INTEGER NOT NULL)',
+              )
+              ..execute(
+                'CREATE TABLE "user_album_items" ("album_id" INTEGER NOT NULL '
+                'REFERENCES user_albums (id) ON DELETE CASCADE, '
+                '"asset_id" INTEGER NOT NULL, "added_at" INTEGER NOT NULL, '
+                'PRIMARY KEY ("album_id", "asset_id"))',
+              )
               ..execute("INSERT INTO duplicate_groups VALUES (1, 'exact', 300)")
+              ..execute("INSERT INTO trash_entries VALUES (7, 300, 400, 'C')")
+              ..execute("INSERT INTO user_albums VALUES (1, 'Trip', NULL, 500)")
+              ..execute('INSERT INTO user_album_items VALUES (1, 7, 600)')
               ..userVersion = 7;
           },
         ),
@@ -235,7 +256,10 @@ void main() {
         (await old.select(old.duplicateGroups).getSingle()).kind,
         DuplicateKind.exact,
       );
-      // The new tables exist and work, with their foreign keys.
+      expect(await old.select(old.trashEntries).get(), hasLength(1));
+      expect(await old.select(old.userAlbumItems).get(), hasLength(1));
+      // The new tables exist and work; the item column has no foreign key
+      // (like user albums) but an index.
       expect(await old.select(old.manualGroups).get(), isEmpty);
       final group = await old
           .into(old.manualGroups)
@@ -249,8 +273,16 @@ void main() {
               position: 0,
             ),
           );
+      await old.delete(old.trashEntries).go();
       await old.delete(old.assets).go();
-      expect(await old.select(old.manualGroupItems).get(), isEmpty);
+      expect(await old.select(old.manualGroupItems).get(), hasLength(1));
+      final indexes = await old
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'manual_group_items_asset'",
+          )
+          .get();
+      expect(indexes, hasLength(1));
     },
   );
 

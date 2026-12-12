@@ -486,10 +486,7 @@ final class MediaIndexRepository {
   ///
   /// The groups the user built by hand come too, as [DuplicateKind.manual]
   /// with the id of the group negated: their order is theirs (the first
-  /// item is the one to keep), and no period or ignored pair applies. An
-  /// automatic group whose items are all in one manual group is left out:
-  /// the manual group replaces it (a merge, or a group made of the same
-  /// items).
+  /// item is the one to keep), and no period or ignored pair applies.
   Future<List<DuplicateGroup>> duplicateGroups(MediaSelection selection) async {
     final assets = _db.assets;
     final members = _db.duplicateMembers;
@@ -506,13 +503,9 @@ final class MediaIndexRepository {
       (items[group.id] ??= []).add(_toItem(row.readTable(assets)));
     }
     final manual = await _manualGroups(selection);
-    final manualIds = [
-      for (final group in manual) {for (final item in group.items) item.id},
-    ];
     return [
       for (final MapEntry(key: id, value: members) in items.entries)
-        if (members.length > 1 &&
-            !manualIds.any((ids) => members.every((m) => ids.contains(m.id))))
+        if (members.length > 1)
           DuplicateGroup(id: id, kind: kinds[id]!, items: bestFirst(members)),
       ...manual,
     ]..sort((a, b) => b.best.takenAt.compareTo(a.best.takenAt));

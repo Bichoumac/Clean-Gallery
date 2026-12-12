@@ -10,6 +10,7 @@ import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/domain/gray_image.dart';
+import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/platform/permission_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -346,6 +347,51 @@ Future<Map<String, int>> folderDuplicateCounts(Ref ref) {
     ..watch(mediaIndexProvider.select((s) => s.revision))
     ..watch(duplicateScanProvider.select((s) => s.revision));
   return ref.watch(mediaIndexRepositoryProvider).duplicateCountsByFolder();
+}
+
+/// [groups] without the automatic groups that one manual group holds
+/// entirely: the manual group replaces them (a merge, or a group made of
+/// the same items). For the duplicates screen and the tile only; stacks, the
+/// slideshow and the Stats rows keep every automatic group.
+List<DuplicateGroup> withoutCoveredGroups(List<DuplicateGroup> groups) {
+  final manual = [
+    for (final group in groups)
+      if (group.isManual) {for (final item in group.items) item.id},
+  ];
+  if (manual.isEmpty) return groups;
+  return [
+    for (final group in groups)
+      if (group.isManual ||
+          !manual.any((ids) => group.items.every((i) => ids.contains(i.id))))
+        group,
+  ];
+}
+
+/// The items "Clean all groups" trashes among [groups]: an item goes only
+/// if it is picked in every one of them that contains it, so the item to
+/// keep of a group (never picked by default) is never trashed because it is
+/// an extra in another group, and no group loses all its items that way.
+/// [picked] gives the ids picked for the trash in a group. Each item once.
+List<MediaItem> itemsToTrash(
+  List<DuplicateGroup> groups,
+  Set<String> Function(DuplicateGroup group) picked,
+) {
+  final pickedBy = {for (final group in groups) group.id: picked(group)};
+  final result = <String, MediaItem>{};
+  final refused = <String>{};
+  for (final group in groups) {
+    for (final item in group.items) {
+      if (pickedBy[group.id]!.contains(item.id)) {
+        result[item.id] = item;
+      } else {
+        refused.add(item.id);
+      }
+    }
+  }
+  return [
+    for (final item in result.values)
+      if (!refused.contains(item.id)) item,
+  ];
 }
 
 /// The part of a timeline's selection that duplicates are looked for in:

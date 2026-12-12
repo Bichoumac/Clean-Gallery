@@ -13,9 +13,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Groups [items] by hand into a new manual group and opens it in the
-/// duplicates screen, to compare them and trash the extra ones. Says so
-/// when fewer than two items are given.
+/// Groups [items] by hand into a new manual group (its best item first)
+/// and opens it in the duplicates screen, to compare them and trash the
+/// extra ones. A group that already holds exactly these items is opened
+/// instead, and the snackbar says so. Says so too when fewer than two items
+/// are given.
 ///
 /// Only a list changes: no file is moved, copied or deleted.
 Future<void> compareItems(
@@ -26,14 +28,20 @@ Future<void> compareItems(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  final id = await ref.read(manualGroupRepositoryProvider).create([
-    for (final item in items) item.id,
-  ]);
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final ids = [for (final item in items) item.id];
+  final existing = await repository.findExact(ids);
+  final id = existing ?? await repository.create(ids);
   if (id == null) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.compareNeedTwo)));
     return;
+  }
+  if (existing != null) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.compareAlreadyGrouped)));
   }
   unawaited(
     router.push(
@@ -86,14 +94,28 @@ Future<void> addToManualGroup(
           ),
         );
     case _ExistingGroup(:final group):
-      final added = await repository.add(group.manualId, ids);
+      final result = await repository.add(group.manualId, ids);
+      final added = result?.added.length;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             persist: false,
-            content: Text(l10n.manualGroupAdded(added)),
-            action: _openAction(l10n, router),
+            content: Text(
+              added == null
+                  ? l10n.manualGroupGone
+                  : result!.ignoredPair
+                  ? l10n.manualGroupAddedIgnored(added)
+                  : l10n.manualGroupAdded(added),
+            ),
+            action: result == null || added == 0
+                ? null
+                : SnackBarAction(
+                    label: l10n.actionUndo,
+                    onPressed: () => unawaited(
+                      repository.removeItems(group.manualId, result.added),
+                    ),
+                  ),
           ),
         );
   }
@@ -111,11 +133,13 @@ SnackBarAction _openAction(AppLocalizations l10n, GoRouter router) =>
     );
 
 /// Merges [groups], of any kind, into one manual group holding the union
-/// of their items, an item in several counted once. The manual groups among
-/// them are replaced by the result (the first of them keeps its place);
-/// automatic groups are rebuilt by each analysis, so they stay as found,
-/// and are left out of the lists while a manual group holds all their
-/// items. Returns whether a group was made.
+/// of their items, an item in several counted once; its best item is chosen
+/// as for a new group. The manual groups among them are replaced by the
+/// result (the first of them keeps its place); automatic groups are rebuilt
+/// by each analysis, so they stay, and are left out of the duplicates screen
+/// and tile while a manual group holds all their items. The snackbar offers
+/// Undo, and warns when photos marked "Not duplicates" are now together.
+/// Returns whether a group was made.
 Future<bool> mergeGroups(
   BuildContext context,
   WidgetRef ref,
@@ -123,40 +147,65 @@ Future<bool> mergeGroups(
 ) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final id = await ref
-      .read(manualGroupRepositoryProvider)
-      .merge(
-        [
-          for (final group in groups)
-            if (group.isManual) group.manualId,
-        ],
-        [
-          for (final group in groups)
-            for (final item in group.items) item.id,
-        ],
-      );
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final change = await repository.merge(
+    [
+      for (final group in groups)
+        if (group.isManual) group.manualId,
+    ],
+    [
+      for (final group in groups) [for (final item in group.items) item.id],
+    ],
+  );
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(id == null ? l10n.compareNeedTwo : l10n.duplicatesMerged),
+        persist: false,
+        content: Text(
+          change == null
+              ? l10n.compareNeedTwo
+              : change.ignoredPair
+              ? l10n.duplicatesMergedIgnored
+              : l10n.duplicatesMerged,
+        ),
+        action: change == null
+            ? null
+            : SnackBarAction(
+                label: l10n.actionUndo,
+                onPressed: () => unawaited(repository.restore(change.undo)),
+              ),
       ),
     );
-  return id != null;
+  return change != null;
 }
 
-/// Deletes the manual [group]: its items stay where they are.
+/// Deletes the manual [group]: its items stay where they are. The snackbar
+/// offers Undo, which brings the group back with its id and order (and so
+/// its picks); once it is gone, only the group is lost.
 Future<void> ungroup(
   BuildContext context,
   WidgetRef ref,
   DuplicateGroup group,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  final message = AppLocalizations.of(context).duplicatesUngrouped;
-  await ref.read(manualGroupRepositoryProvider).delete(group.manualId);
+  final l10n = AppLocalizations.of(context);
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final backup = await repository.delete(group.manualId);
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        persist: false,
+        content: Text(l10n.duplicatesUngrouped),
+        action: backup == null
+            ? null
+            : SnackBarAction(
+                label: l10n.actionUndo,
+                onPressed: () => unawaited(repository.restore(backup)),
+              ),
+      ),
+    );
 }
 
 /// What the user picked in the [_AddToGroupSheet].

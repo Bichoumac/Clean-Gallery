@@ -161,4 +161,148 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MediaThumbnail), findsNWidgets(4));
   });
+
+  ProviderContainer containerOf(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp).first));
+
+  /// Creates a manual group per list of ids, straight in the database.
+  Future<List<int>> createGroups(
+    WidgetTester tester,
+    List<List<String>> groups,
+  ) async {
+    final repository = containerOf(tester).read(manualGroupRepositoryProvider);
+    final ids = await tester.runAsync(
+      () async => [for (final ids in groups) (await repository.create(ids))!],
+    );
+    await tester.pumpAndSettle();
+    return ids!;
+  }
+
+  Future<int> groupCount(WidgetTester tester) async {
+    final db = containerOf(tester).read(appDatabaseProvider);
+    return (await tester.runAsync(() => db.select(db.manualGroups).get()))!
+        .length;
+  }
+
+  testApp('Compare on the same photos reuses the group', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await selectAndChoose(tester, [0, 1], 'Compare');
+    expect(await groupCount(tester), 1);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // The same photos, picked in another order: no second group.
+    await selectAndChoose(tester, [1, 0], 'Compare');
+    expect(find.byType(DuplicatesScreen), findsOneWidget);
+    expect(find.text('These photos are already in a group.'), findsOneWidget);
+    expect(await groupCount(tester), 1);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // A superset is another group. The snackbar would cover the bar.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await selectAndChoose(tester, [0, 1, 2], 'Compare');
+    expect(await groupCount(tester), 2);
+  });
+
+  testApp('Ungroup can be undone', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await selectAndChoose(tester, [0, 1], 'Compare');
+    await tester.tap(find.text('Ungroup'));
+    await tester.pumpAndSettle();
+    expect(find.text('No duplicates'), findsOneWidget);
+    expect(find.text('Group removed. Your photos are untouched.'), findsOne);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsOneWidget);
+    expect(find.text('Move 1 to trash'), findsOneWidget);
+  });
+
+  testApp('a merge can be undone', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2'],
+      ['3', '4'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Merge groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile).at(0));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Merge 2 groups'));
+    await tester.pumpAndSettle();
+    expect(find.text('Groups merged.'), findsOneWidget);
+    expect(find.text('Ungroup'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsNWidgets(2));
+  });
+
+  testApp('a merge of photos marked "Not duplicates" says so', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2'],
+      ['3', '4'],
+    ]);
+    await tester.runAsync(
+      () =>
+          containerOf(tester)
+              .read(duplicateRepositoryProvider)
+              .ignorePairs(['2', '3']),
+    );
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Merge groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile).at(0));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Merge 2 groups'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Groups merged. Some photos in it were marked '
+        '\u201cNot duplicates\u201d.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ungroup'), findsOneWidget);
+  });
+
+  testApp('adding photos marked "Not duplicates" says so and can be undone', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await tester.runAsync(
+      () =>
+          containerOf(tester)
+              .read(duplicateRepositoryProvider)
+              .ignorePairs(['2', '3']),
+    );
+    // Photo 3; the Duplicates tile holds a thumbnail first.
+    await selectAndChoose(tester, [2], 'Add to a group');
+    await tester.tap(find.text('2 items'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '1 item added to the group. Some photos in it were marked '
+        '\u201cNot duplicates\u201d.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Move 1 to trash'), findsOneWidget);
+  });
 }

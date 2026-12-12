@@ -4,6 +4,7 @@ import 'package:clean_gallery/core/media/duplicates.dart';
 import 'package:clean_gallery/core/media/media_index.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/domain/album.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,45 +73,94 @@ void main() {
     repository = container.read(manualGroupRepositoryProvider);
   });
 
-  test('a group needs two different items; the first is the best', () async {
+  Future<void> ignore(List<String> ids) =>
+      container.read(duplicateRepositoryProvider).ignorePairs(ids);
+
+  test('a group needs two different items; the best comes first', () async {
     expect(await repository.create(['3']), isNull);
     expect(await repository.create(['3', '3']), isNull);
     expect(await repository.create(['5', '3', '4']), isNotNull);
-    expect(await groups(), ['manual: 5,3,4']);
+    // Photo 3 has the largest file, the rule of the automatic groups.
+    expect(await groups(), ['manual: 3,5,4']);
     final group =
         (await container
                 .read(mediaIndexRepositoryProvider)
                 .duplicateGroups(MediaSelection.all))
             .single;
     expect(group.isManual, isTrue);
-    expect(group.best.id, '5');
+    expect(group.best.id, '3');
     expect(group.id, lessThan(0), reason: 'never meets an automatic id');
   });
 
-  test('adding keeps the order and counts only new items', () async {
+  test('a favorite is the best of a new group', () async {
+    await (db.update(db.assets)..where((t) => t.id.equals(5))).write(
+      const AssetsCompanion(isFavorite: Value(true)),
+    );
+    await repository.create(['3', '4', '5']);
+    expect(await groups(), ['manual: 5,3,4']);
+  });
+
+  test('adding keeps the order and the best, and counts new items', () async {
     final id = (await repository.create(['3', '4']))!;
-    expect(await repository.add(id, ['4', '5', '1', '5']), 2);
-    expect(await repository.add(id, ['1']), 0);
+    final first = (await repository.add(id, ['4', '5', '1', '5']))!;
+    expect(first.added, [5, 1]);
+    expect((await repository.add(id, ['1']))!.added, isEmpty);
+    // Photo 1 would be the best, but adding leaves the best alone.
     expect(await groups(), ['manual: 3,4,5,1']);
   });
 
   test('merging gives the union, an item in both counted once', () async {
-    final a = (await repository.create(['3', '4']))!;
-    final b = (await repository.create(['4', '5']))!;
+    final a = (await repository.create(['4', '5']))!;
+    final b = (await repository.create(['3', '4']))!;
     final merged = await repository.merge([a, b], const []);
-    expect(merged, a);
+    expect(merged!.groupId, a);
+    // The best of the union (3) first, the others in the order of the
+    // groups.
     expect(await groups(), ['manual: 3,4,5']);
     expect(await db.select(db.manualGroups).get(), hasLength(1));
   });
 
+  test('a favorite is the best of a merged group', () async {
+    await (db.update(db.assets)..where((t) => t.id.equals(5))).write(
+      const AssetsCompanion(isFavorite: Value(true)),
+    );
+    final a = (await repository.create(['3', '4']))!;
+    final b = (await repository.create(['2', '1']))!;
+    await repository.merge([a, b], const []);
+    expect(await groups(), ['manual: 1,3,4,2']);
+    await repository.merge(
+      [a],
+      [
+        ['5', '2'],
+      ],
+    );
+    expect(await groups(), ['manual: 5,1,3,4,2']);
+  });
+
   test('merging adds the items of automatic groups too', () async {
     await syncAndScan();
-    final a = (await repository.create(['3', '4']))!;
-    await repository.merge([a], ['1', '2', '3']);
-    // The similar group 1,2 is now inside the manual group: it replaces it.
-    expect(await groups(), ['manual: 3,4,1,2']);
-    expect(await repository.merge([], ['5', '5']), isNull);
-    final other = await repository.merge([], ['5', '1']);
+    final a = (await repository.create(['4', '3']))!;
+    await repository.merge(
+      [a],
+      [
+        ['1', '2', '3'],
+      ],
+    );
+    // The similar group stays in the shared list (stacks, Stats); only the
+    // duplicates screen and the tile hide it, see withoutCoveredGroups.
+    expect(
+      await groups(),
+      unorderedEquals(['similar: 1,2', 'manual: 3,4,1,2']),
+    );
+    expect(
+      await repository.merge([], [
+        ['5', '5'],
+      ]),
+      isNull,
+    );
+    final other = await repository.merge([], [
+      ['5', '1'],
+    ]);
     expect(other, isNotNull);
   });
 
@@ -120,15 +170,28 @@ void main() {
     expect(await groups(), unorderedEquals(['manual: 3,4', 'manual: 4,5']));
   });
 
+  test('the same items, in any order, are found as one group', () async {
+    final id = (await repository.create(['3', '4', '5']))!;
+    expect(await repository.findExact(['5', '3', '4']), id);
+    expect(await repository.findExact(['3', '4']), isNull, reason: 'subset');
+    expect(
+      await repository.findExact(['3', '4', '5', '1']),
+      isNull,
+      reason: 'superset',
+    );
+  });
+
   test('a group survives a new analysis', () async {
     await syncAndScan();
     await repository.create(['3', '5']);
-    expect(await groups(), containsAll(['similar: 1,2', 'manual: 3,5']));
+    // Once analysed, photos have a sharpness: the sharper one is the best.
+    final expected = containsAll(['similar: 1,2', 'manual: 5,3']);
+    expect(await groups(), expected);
 
     await container.read(duplicateScanProvider.notifier).reanalyze();
-    expect(await groups(), containsAll(['similar: 1,2', 'manual: 3,5']));
+    expect(await groups(), expected);
     await container.read(duplicateScanProvider.notifier).run();
-    expect(await groups(), containsAll(['similar: 1,2', 'manual: 3,5']));
+    expect(await groups(), expected);
   });
 
   test('"Not duplicates" does not apply to a manual group', () async {
@@ -148,6 +211,70 @@ void main() {
     expect(await groups(), ['manual: 1,2']);
   });
 
+  test(
+    'a merge warns when an ignored pair lands together, and undoes',
+    () async {
+      await ignore(['3', '5']);
+      final a = (await repository.create(['3', '4']))!;
+      final b = (await repository.create(['5', '2']))!;
+      final merged = (await repository.merge([a, b], const []))!;
+      expect(merged.ignoredPair, isTrue);
+      expect(await groups(), ['manual: 2,3,4,5']);
+
+      await repository.restore(merged.undo);
+      expect(await groups(), unorderedEquals(['manual: 3,4', 'manual: 2,5']));
+      final ids = {
+        for (final row in await db.select(db.manualGroups).get()) row.id,
+      };
+      expect(ids, {a, b}, reason: 'the same ids');
+    },
+  );
+
+  test('a merge does not warn for a pair already together', () async {
+    await ignore(['3', '5']);
+    final a = (await repository.create(['3', '5']))!;
+    final b = (await repository.create(['1', '2']))!;
+    final merged = (await repository.merge([a, b], const []))!;
+    expect(merged.ignoredPair, isFalse);
+  });
+
+  test('adding warns for an ignored pair once, and undoes', () async {
+    await ignore(['3', '5']);
+    final id = (await repository.create(['3', '4']))!;
+    final added = (await repository.add(id, ['5']))!;
+    expect(added.ignoredPair, isTrue);
+    expect(await groups(), ['manual: 3,4,5']);
+    await repository.removeItems(id, added.added);
+    expect(await groups(), ['manual: 3,4']);
+
+    await repository.add(id, ['5']);
+    expect(
+      (await repository.add(id, ['5']))!.ignoredPair,
+      isFalse,
+      reason: 'nothing new together',
+    );
+  });
+
+  test('undoing a merge that made a new group removes it', () async {
+    final merged = (await repository.merge([], [
+      ['3', '4'],
+      ['5'],
+    ]))!;
+    expect(await groups(), ['manual: 3,4,5']);
+    await repository.restore(merged.undo);
+    expect(await groups(), isEmpty);
+  });
+
+  test('ungrouping can be undone: same id, same order', () async {
+    final id = (await repository.create(['5', '4', '3']))!;
+    final backup = (await repository.delete(id))!;
+    expect(await groups(), isEmpty);
+    await repository.restore(backup);
+    expect(await groups(), ['manual: 3,5,4']);
+    expect((await db.select(db.manualGroups).getSingle()).id, id);
+    expect(await repository.delete(id + 100), isNull);
+  });
+
   test('a group goes with fewer than two items outside the trash', () async {
     await repository.create(['3', '4', '5']);
     final trash = container.read(trashRepositoryProvider);
@@ -157,6 +284,60 @@ void main() {
     expect(await groups(), isEmpty);
     await trash.restore(['3']);
     expect(await groups(), ['manual: 3,5']);
+  });
+
+  test('positions stay distinct after an item is deleted for good', () async {
+    final id = (await repository.create(['3', '4', '5']))!;
+    await repository.forget(['4']);
+    expect((await repository.add(id, ['1']))!.added, [1]);
+    expect(await groups(), ['manual: 3,5,1']);
+    final positions = [
+      for (final row in await db.select(db.manualGroupItems).get())
+        row.position,
+    ];
+    expect(positions.toSet(), hasLength(positions.length));
+  });
+
+  test('items deleted for good leave every group', () async {
+    await repository.create(['3', '4']);
+    await repository.create(['4', '5']);
+    await repository.forget(['4']);
+    expect(await db.select(db.manualGroupItems).get(), hasLength(2));
+  });
+
+  test('items that left the index keep their rows, not shown', () async {
+    await repository.create(['3', '4', '5']);
+    await (db.delete(db.assets)..where((t) => t.id.equals(4))).go();
+    expect(await db.select(db.manualGroupItems).get(), hasLength(3));
+    expect(await groups(), ['manual: 3,5']);
+  });
+
+  test('adding to or merging a group that is gone does not crash', () async {
+    final a = (await repository.create(['3', '4']))!;
+    await repository.delete(a);
+    expect(await repository.add(a, ['5']), isNull);
+    expect(await db.select(db.manualGroupItems).get(), isEmpty);
+
+    final b = (await repository.create(['3', '4']))!;
+    // The first group is gone: the merge goes on with the other.
+    final merged = await repository.merge(
+      [a, b],
+      [
+        ['5'],
+      ],
+    );
+    expect(merged!.groupId, b);
+    expect(await groups(), ['manual: 3,4,5']);
+    // None left: a new group holds the items.
+    await repository.delete(b);
+    final c = await repository.merge(
+      [a, b],
+      [
+        ['1', '5'],
+      ],
+    );
+    expect(c, isNotNull);
+    expect(await groups(), ['manual: 1,5']);
   });
 
   test('deleting a group keeps its items', () async {

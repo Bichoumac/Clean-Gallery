@@ -164,15 +164,21 @@ class ManualGroups extends Table {
 }
 
 /// Items of the manual groups. An item can be in several groups.
+///
+/// [assetId] is not a foreign key to `assets`, as in the user albums: with
+/// limited access, or while the index is rebuilt, items leave the index
+/// without leaving the device, and the group must keep them. Rows whose
+/// item is not indexed are simply not shown; items deleted for good are
+/// removed by `ManualGroupRepository.forget`.
 @DataClassName('ManualGroupItemRow')
+@TableIndex(name: 'manual_group_items_asset', columns: {#assetId})
 class ManualGroupItems extends Table {
   /// Group the item belongs to.
   IntColumn get groupId =>
       integer().references(ManualGroups, #id, onDelete: KeyAction.cascade)();
 
-  /// Item in the group; deleted for good, it leaves its groups.
-  IntColumn get assetId =>
-      integer().references(Assets, #id, onDelete: KeyAction.cascade)();
+  /// MediaStore id of the item.
+  IntColumn get assetId => integer()();
 
   /// Order in the group from 0; the first item carries the "Best" badge.
   IntColumn get position => integer()();

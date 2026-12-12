@@ -17,7 +17,7 @@ The analysis rebuilds its groups of kind `exact`, `burst` and `similar` after ea
 
 - Manual groups are stored in **their own tables**, added by a schema migration (schema version 8). The analysis never deletes or rebuilds them.
 - A manual group has its own kind, shown as **Manual · N** in the duplicates screen, next to the analysis kinds.
-- An item may belong to any number of groups, manual or analysed. Its membership row references the item, so deleting the item for good removes it from every group ([database.md](../database.md)).
+- An item may belong to any number of groups, manual or analysed. Its membership row holds the item's MediaStore id **without a foreign key**, like the rows of user albums and slideshows: with limited access, or while the index is rebuilt, items leave the index without leaving the device, and the group must keep them. A row whose item is not indexed (for example after a sync dropped it) is simply not shown. Deleting an item for good removes its rows explicitly (`ManualGroupRepository.forget`, called with the albums' `forget`), and an index on the item column serves that ([database.md](../database.md#manual-duplicate-groups)).
 - The first item of a group is the one marked Best.
 - "Not duplicates" does not apply to manual groups: the user made them on purpose, so there is nothing to ignore.
 - Groups are not merged or split by the analysis: a merge of two manual groups is a union, written by the user's action.
@@ -30,5 +30,5 @@ The analysis rebuilds its groups of kind `exact`, `burst` and `similar` after ea
 ## Consequences
 
 - A manual group survives *Analyze the library again* and every new scan.
-- Schema version 8 is a migration step like the earlier ones; nothing is read again.
+- Schema version 8 is a migration step like the earlier ones (two tables and an index); nothing is read again.
 - The app can show "Manual" groups even when the analysis has found nothing.
