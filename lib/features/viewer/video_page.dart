@@ -245,8 +245,8 @@ class _VideoControlsState extends State<VideoControls> {
                 // Above the viewer's action bar, which sits above the system
                 // navigation bar: [VideoControls.bottomInset] is both heights
                 // added up. The viewer gives the bottom inset; it is not read
-                // from the MediaQuery, as the viewer's Scaffold takes it out
-                // of the body. (A SafeArea minimum took the larger of the
+                // from the MediaQuery, as viewPadding.bottom is zero in the
+                // viewer's body. (A SafeArea minimum took the larger of the
                 // two, and the slider ended up under the action bar.)
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(

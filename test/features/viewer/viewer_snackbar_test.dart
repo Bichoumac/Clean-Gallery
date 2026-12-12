@@ -110,7 +110,7 @@ void main() {
     expect(snackBar, findsOneWidget);
     final card = snackCard(tester);
     final strip = tester.getRect(find.byType(GroupStrip));
-    expect(card.bottom, lessThanOrEqualTo(strip.top));
+    expect(strip.top - card.bottom, closeTo(10, 1));
     // Its buttons can be tapped: the tap hits them and sorts the photo.
     final name = shownName(tester);
     await tapReachable(tester, find.text('Keep'));
@@ -161,10 +161,17 @@ void main() {
   testApp('the snackbar keeps its place when the controls hide', (
     tester,
   ) async {
+    // A 48 dp navigation bar, which leaves with the controls (immersive
+    // mode), as on the phone.
+    tester.view
+      ..padding = const FakeViewPadding(bottom: 144)
+      ..viewPadding = const FakeViewPadding(bottom: 144);
+    addTearDown(tester.view.reset);
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 1);
     await tapReachable(tester, trash);
     final before = snackCard(tester);
+    final barBefore = actionBar(tester);
 
     // Tap the photo: the controls fade out, the bar keeps its room. The
     // photo waits for a double tap before it takes the tap for a single one.
@@ -173,9 +180,14 @@ void main() {
     await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(trash.hitTestable(), findsNothing);
+    tester.view
+      ..padding = FakeViewPadding.zero
+      ..viewPadding = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
     expect(snackBar, findsOneWidget);
     final card = snackCard(tester);
     expect(card, before);
+    expect(actionBar(tester), barBefore);
     expect(actionBar(tester).top - card.bottom, closeTo(10, 1));
   });
 }
