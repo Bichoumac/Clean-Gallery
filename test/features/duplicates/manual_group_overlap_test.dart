@@ -100,9 +100,7 @@ void main() {
     });
   });
 
-  testApp('a manual group covering a group leaves stacks and Stats alone', (
-    tester,
-  ) async {
+  testApp('a manual group covering a group leaves Stats alone', (tester) async {
     await pumpTestApp(tester, media: source());
     List<String> shownIds() => tester
         .widgetList<MediaThumbnail>(find.byType(MediaThumbnail))
@@ -124,7 +122,8 @@ void main() {
     await createGroups(tester, [
       ['1', '2', '3'],
     ]);
-    expect(shownIds(), ['1', '3', '4'], reason: 'the stack stays');
+    // The manual group stacks the third photo with the copies' stack.
+    expect(shownIds(), ['1', '4']);
     final groups = await containerOf(tester).read(scope.future);
     expect(groups.any((g) => g.isManual), isTrue);
     expect(summary(groups).exact.count, 1);

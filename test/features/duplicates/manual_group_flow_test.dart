@@ -82,8 +82,9 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await selectAndChoose(tester, [1, 2], 'Add to a group');
-    expect(find.text('Add 2 items to a group'), findsOneWidget);
+    // The group {1, 2} is one stack now: picking it picks both photos.
+    await selectAndChoose(tester, [0, 1], 'Add to a group');
+    expect(find.text('Add 3 items to a group'), findsOneWidget);
     expect(find.text('2 items'), findsOneWidget);
     await tester.tap(find.text('2 items'));
     await tester.pumpAndSettle();
@@ -192,7 +193,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // The same photos, picked in another order: no second group.
-    await selectAndChoose(tester, [1, 0], 'Compare');
+    // (The group is one stack in the grid: picking it picks both photos.)
+    await selectAndChoose(tester, [0], 'Compare');
     expect(find.byType(DuplicatesScreen), findsOneWidget);
     expect(find.text('These photos are already in a group.'), findsOneWidget);
     expect(await groupCount(tester), 1);
@@ -202,7 +204,7 @@ void main() {
     // A superset is another group. The snackbar would cover the bar.
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    await selectAndChoose(tester, [0, 1, 2], 'Compare');
+    await selectAndChoose(tester, [0, 1], 'Compare');
     expect(await groupCount(tester), 2);
   });
 
@@ -288,7 +290,7 @@ void main() {
               .ignorePairs(['2', '3']),
     );
     // Photo 3; the Duplicates tile holds a thumbnail first.
-    await selectAndChoose(tester, [2], 'Add to a group');
+    await selectAndChoose(tester, [1], 'Add to a group');
     await tester.tap(find.text('2 items'));
     await tester.pumpAndSettle();
     expect(

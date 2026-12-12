@@ -353,11 +353,18 @@ class _TimelineState extends ConsumerState<_Timeline> {
   void _updateStacks(List<DuplicateGroup> groups) {
     if (identical(groups, _stackGroups)) return;
     _stackGroups = groups;
-    // Groups built by hand are for comparing, not for stacking.
+    // Automatic groups keep their own priority; a group built by hand
+    // stacks the items that are in no automatic group.
     final byItem = groupsByItem([
       for (final group in groups)
         if (!group.isManual) group,
     ]);
+    for (final group in groups) {
+      if (!group.isManual) continue;
+      for (final item in group.items) {
+        byItem.putIfAbsent(item.id, () => group);
+      }
+    }
     _stackOf = {
       for (final MapEntry(:key, :value) in byItem.entries) key: value.best.id,
     };

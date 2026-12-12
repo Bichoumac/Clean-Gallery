@@ -8,7 +8,7 @@ Last updated: 2026-12-12 — Issue #24
 
 ### Added
 
-- **Manual duplicate groups** ([issue #24](https://github.com/Bichoumac/Clean-Gallery/issues/24), [ADR 0035](docs/decisions/0035-manual-duplicate-groups-in-the-database.md)): select photos in a grid and tap *Compare* to group them by hand, *Add to a group* to add photos to a group, and merge two or more groups from the duplicates screen. Manual groups are saved, so a new analysis leaves them alone; they have their own **Manual** chip and section, are reviewed like the others (Best, picks, trash with Undo), and ignore the period and the "Not duplicates" pairs. The best photo is chosen by the same rule as for the automatic groups. *Ungroup* and merging have an *Undo*; *Compare* on photos that already form a group opens that group.
+- **Manual duplicate groups** ([issue #24](https://github.com/Bichoumac/Clean-Gallery/issues/24), [ADR 0035](docs/decisions/0035-manual-duplicate-groups-in-the-database.md)): select photos in a grid and tap *Compare* to group them by hand, *Add to a group* to add photos to a group, and merge two or more groups from the duplicates screen. Manual groups are saved, so a new analysis leaves them alone; they have their own **Manual** chip and section, are reviewed like the others (Best, picks, trash with Undo), and ignore the period and the "Not duplicates" pairs. They stack in the timelines like the automatic groups. The best photo is chosen by the same rule as for the automatic groups. *Ungroup* and merging have an *Undo*; *Compare* on photos that already form a group opens that group.
 
 ### Fixed
 
