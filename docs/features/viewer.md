@@ -35,7 +35,9 @@ Asked by the product owner on 2026-10-28: sort a group of duplicates without lea
 - Trashed photos stay in the strip, dimmed with a trash icon; tapping one restores it. **Undo** (left of the buttons) restores the last one. No snack bar: *Undo* is the strip's own button.
 - The strip keeps the group as it was when the viewer reached it, so it stays while its photos go to the trash (a group of one is no longer a group). Swiping to a photo outside the group looks its group up again; kept checks are forgotten then (they are not saved).
 - It hides with the other controls (tap the photo), and is not shown on videos, whose playback controls are at the bottom.
-- An item in a certain group and a similar group shows its certain group (`groupsByItem`, as the stacks of the timelines).
+- An item in a certain group and a similar group shows its certain group (`groupsByItem`, as the stacks of the timelines); an item in a group built by hand shows that manual group first, as the user made it on purpose ([duplicates.md](duplicates.md#manual-groups)).
+- **A manual group** is the exception to "the strip keeps the group as it was": it is read again from the database after its own changes (a photo removed from it, a split, an Undo of those, or a photo of the strip restored from the trash), so its Best matches the database. A photo trashed from the strip does not reload it: trashed photos stay in the strip, dimmed, with their Undo, and stay after a reload. A reload that finishes after a swipe to another photo is ignored.
+- **Remove from group** (a button left of *Trash*, only for a manual group, when the photo shown is in it): takes the photo out of the group without trashing it, with an *Undo* snackbar; see [duplicates.md](duplicates.md#manual-groups).
 
 ## Look
 

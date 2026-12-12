@@ -61,7 +61,7 @@ Reported on 2026-12-12 ([issue #23](https://github.com/Bichoumac/Clean-Gallery/i
 
 ## Issue #24: manual duplicate groups
 
-Reported on 2026-12-12 ([issue #24](https://github.com/Bichoumac/Clean-Gallery/issues/24)). Branch `feat/issue-24-manual-groups`, PR #32, commit `ffbfa50`.
+Reported on 2026-12-12 ([issue #24](https://github.com/Bichoumac/Clean-Gallery/issues/24)). Branch `feat/issue-24-manual-groups`, PR #32; the head of the branch is the commit of the PR (first code commit `ffbfa50`).
 
 - **Done**: the user builds duplicate groups by hand. **Compare** and **Add to a group** in the selection bar of every grid; merge from the duplicates screen; **Ungroup** on a manual card (the photos stay). Manual groups are saved in `manual_groups` and `manual_group_items` (schema version 8), so a new analysis leaves them alone; they carry the kind **Manual** with their own chip and section. The first item of a group carries the Best badge; an item may belong to several groups ([features/duplicates.md](features/duplicates.md#manual-groups), [database.md](database.md#manual-duplicate-groups), [ADR 0035](decisions/0035-manual-duplicate-groups-in-the-database.md)).
 - **Not duplicates** and the period analyzed do not apply to manual groups.

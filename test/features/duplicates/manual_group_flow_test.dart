@@ -562,6 +562,10 @@ void main() {
     await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
     await tester.pumpAndSettle();
     expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+    // The manual groups change (Undo of the removal): not for photo 4.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
     await tester.runAsync(
       () => containerOf(tester).read(mediaActionsProvider).trash([
         testItem(3, takenAt: now.subtract(const Duration(hours: 3))),
@@ -569,6 +573,87 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(strip(tester), isNull);
+  });
+
+  testApp('a swipe right after a removal is not overwritten by the reload', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await tester.tap(find.byType(MediaThumbnail).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MediaThumbnail).at(2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+  });
+
+  testApp('a photo trashed from the strip stays after another is removed', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3', '4'],
+    ]);
+    await openViewerOnGroup(tester);
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    // 4 is trashed (dimmed) and still in the strip; the removed one is out.
+    final ids = strip(tester)!.group.items.map((i) => i.id).toList();
+    expect(ids, contains('4'));
+    expect(strip(tester)!.trashed, contains('4'));
+    expect(ids, hasLength(3));
+  });
+
+  testApp('a trashed photo comes back to the strip after the group does', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openViewerOnGroup(tester);
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    // The group has two photos outside the trash; removing one ends it.
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.group.items.map((i) => i.id), contains('3'));
+    expect(strip(tester)!.trashed, contains('3'));
+    expect(strip(tester)!.onUndo, isNotNull);
+  });
+
+  testApp('the strip best matches the database after a restore', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3', '4'],
+    ]);
+    await openViewerOnGroup(tester);
+    expect(strip(tester)!.group.best.id, '4');
+    await tester.tap(find.text('Trash').last); // the best, 4
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group')); // the next, 1
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Undo')); // the strip's: restore 4
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.group.best.id, '4');
+    expect(strip(tester)!.group.items.map((i) => i.id), ['4', '1', '2', '3']);
   });
 
   /// Opens the split mode of a manual group of four.

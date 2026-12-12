@@ -91,6 +91,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// finds it again after an Undo.
   int? _manualId;
 
+  /// Whether the next lookup of the group keeps the marks of this visit:
+  /// it follows a manual group that went away, not a swipe.
+  bool _keepMarks = false;
+
   /// Id of the item [_group] was looked up for; `null` to look it up again
   /// for the item shown.
   String? _groupFor;
@@ -239,21 +243,33 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final old = _group;
     final id = old != null && old.isManual ? old.id : _manualId;
     if (id == null) return;
-    final fresh = await ref.read(libraryGroupsByItemProvider.future);
-    if (!mounted) return;
-    final reloaded = fresh.values.where((g) => g.id == id).firstOrNull;
+    final lookedUp = _groupFor;
+    // Read from the database: the trash state must be the current one.
+    final fresh = await ref
+        .read(mediaIndexRepositoryProvider)
+        .duplicateGroups(MediaSelection.all);
+    // The viewer moved to another photo meanwhile: that photo's group
+    // stands.
+    if (!mounted || _groupFor != lookedUp) return;
+    final reloaded = fresh.where((g) => g.id == id).firstOrNull;
     setState(() {
-      _group = reloaded == null
-          ? null
-          : reloaded.copyWith(
-              items: [
-                ...reloaded.items,
-                for (final member in old?.items ?? const <MediaItem>[])
-                  if (_trashed.contains(member.id) &&
-                      !reloaded.items.any((i) => i.id == member.id))
-                    member,
-              ],
-            );
+      if (reloaded == null) {
+        // Gone: the next build looks the shown photo's group up again, but
+        // keeps what was trashed here, in case an Undo brings the group back.
+        _group = null;
+        _groupFor = null;
+        _keepMarks = true;
+        return;
+      }
+      _group = reloaded.copyWith(
+        items: [
+          ...reloaded.items,
+          for (final member in _trashLog)
+            if (_trashed.contains(member.id) &&
+                !reloaded.items.any((i) => i.id == member.id))
+              member,
+        ],
+      );
     });
   }
 
@@ -267,6 +283,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _pendingTarget = item.id;
     });
     await ref.read(mediaActionsProvider).restore([item.id]);
+    // A restored photo takes its stored place in a manual group.
+    if (mounted && (_group?.isManual ?? false)) {
+      await _reloadManualGroup();
+    }
   }
 
   /// Opens the document scanner on [photo], then shows the page it saved.
@@ -354,10 +374,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       final current = items[index];
       _group = groups[current.id];
       _groupFor = current.id;
-      _manualId = null;
-      _kept = {};
-      _trashed = {};
-      _trashLog = [];
+      if (_keepMarks) {
+        _keepMarks = false;
+      } else {
+        _manualId = null;
+        _kept = {};
+        _trashed = {};
+        _trashLog = [];
+      }
     }
     if (_pendingTarget case final target?) {
       final i = items.indexWhere((it) => it.id == target);
