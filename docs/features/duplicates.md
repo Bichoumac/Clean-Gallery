@@ -1,8 +1,8 @@
 # Duplicates
 
-The "Duplicates" virtual folder at the top of grids and the duplicates screen, where the user reviews groups of identical items, burst shots and similar photos, and moves the extra ones to the trash.
+The "Duplicates" virtual folder at the top of grids and the duplicates screen, where the user reviews groups of identical items, burst shots, similar photos and groups made by hand ([manual groups](#manual-groups)), and moves the extra ones to the trash.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-12 — Issue #24
 
 ## Purpose
 
@@ -12,14 +12,28 @@ Find copies of the same photo or video (saved twice, received twice, copied to a
 
 1. A grid (Camera, Videos, an album, All media, Favorites) shows a **Duplicates** tile above the photos when its items hold duplicates: "3 items to review · 12 MB", the items suggested for the trash and their size (an item in two groups counts once). There is no tile otherwise. The Stats tab opens the same screen for the whole library ([stats.md](stats.md)).
 2. Tapping it opens the duplicates screen for that grid: only duplicates among its items, so All media also finds copies across folders.
-3. Choice chips at the top pick what to show: **All · N**, **Identical copies · N**, **Bursts · N**, **Similar photos · N** (N groups; a kind without groups has no chip; no chips at all when there is a single kind). Under **All**, the groups come in one titled section per kind, in that order; under a kind, only its groups, and *Clean all groups* applies to them only. The product owner asked for these chips on 2026-10-27, since one *Certain duplicates* section mixed identical copies and bursts. Each group shows its items side by side with resolution, size, date and full path (folder and file name, never truncated, since the end of the path is what tells copies apart; asked by the product owner after the first device test). The item to keep has a **Best** badge; the others are **pre-selected** (dimmed, check mark).
+3. Choice chips at the top pick what to show: **All · N**, **Identical copies · N**, **Bursts · N**, **Similar photos · N**, **Manual · N** (N groups; a kind without groups has no chip; no chips at all when there is a single kind). Under **All**, the groups come in one titled section per kind, in that order, **Manual** last; under a kind, only its groups, and *Clean all groups* applies to them only. The product owner asked for these chips on 2026-10-27, since one *Certain duplicates* section mixed identical copies and bursts. Each group shows its items side by side with resolution, size, date and full path (folder and file name, never truncated, since the end of the path is what tells copies apart; asked by the product owner after the first device test). The item to keep has a **Best** badge; the others are **pre-selected** (dimmed, check mark).
 4. **Sort** (button in the top bar): *Newest first* (the default) or *Most duplicates first*, the groups with the most items on top, groups of one size newest first. Applies inside each section; not saved (product owner, 2026-10-28).
 5. Tap the round button on a photo to pick or keep it; tap the photo itself to open it full screen and swipe through the group.
 6. **Move N to trash** under a group trashes its picked items, with *Undo*.
-7. **Not duplicates** under a similar group: the group disappears with "These photos won't be grouped again." Its photos are never grouped together again, even after *Analyze the library again* ([analysis-engine.md](../analysis-engine.md#not-duplicates)). Certain duplicates have no such button: they are identical by definition.
+7. **Not duplicates** under a similar group: the group disappears with "These photos won't be grouped again." Its photos are never grouped together again, even after *Analyze the library again* ([analysis-engine.md](../analysis-engine.md#not-duplicates)). Certain duplicates have no such button: they are identical by definition. Manual groups have none either ([below](#manual-groups)).
 8. **Clean all groups** at the bottom shows a summary ("Move 128 items (1.4 GB) to the trash?"), then trashes every picked item, with *Undo*.
 9. A group disappears once fewer than two of its items remain outside the trash; restoring one brings it back.
 10. **Period analyzed** (Settings → Analyse, [issue #19](https://github.com/Bichoumac/Clean-Gallery/issues/19)): *From* and *To*, each optional, limit duplicates and similar photos to the items taken in that period, everywhere: this screen, the tiles, the Stats rows, the stacks of the timelines, the *Duplicates* sort, the viewer's group strip, the folder counts. *Whole library* (or the cross of a bound) resets it. While a period is set, this screen shows a **Period: 12 Jan 2024 – today** chip at the top; its cross goes back to the whole library. See [analysis-engine.md](../analysis-engine.md#duplicate-period).
+
+### Manual groups
+
+The user can also group photos by hand, when the analysis did not find them or found them apart. A manual group is reviewed like the others: the **Best** badge, the picks, **Move to trash** and *Undo*. It is saved, so it survives *Analyze the library again* and every new scan ([database.md](../database.md#manual-duplicate-groups), [ADR 0035](../decisions/0035-manual-duplicate-groups-in-the-database.md)).
+
+- **Create**: select two or more different items in a grid, then tap **Compare** in the selection bar. With fewer than two different items the snackbar says "Select at least two different items." Otherwise the group is made and the duplicates screen opens on the **Manual** chip.
+- **Add photos**: **Add to a group** in the same selection bar opens a sheet with **New group** and the existing manual groups (each with its best item and its number of items). The sheet's title counts the selected items. Items already in the chosen group are not added twice; the snackbar says how many were added, or "Already in the group." On an automatic card of the duplicates screen, **Add to a group** adds that card's items the same way. Manual cards have no such button; they have **Ungroup**.
+- **Merge**: the **Merge groups** icon in the duplicates screen's app bar (shown with at least two groups) lets the user tick groups, then **Merge N groups**, enabled from two ticked groups. The result holds the union of their items, an item in several of them counted once. The first manual group among those ticked, in the screen's order, is kept and the other manual groups are deleted. Automatic groups can be ticked too: they stay as the analysis found them, and each is hidden while one manual group holds all its visible items. The screen leaves merge mode after a merge ("Groups merged.").
+- **Best**: the first item of a group in its order carries the **Best** badge. The order is the selection's order when the group is made (grid order for *Compare*), then the order items were added in. After a merge the kept group's items come first, then the new ones.
+- **Several groups**: an item can belong to more than one group, manual or automatic. It is shown in each; the tile and *Clean all groups* count it once.
+- **Ungroup**: on a manual card, **Ungroup** deletes the group only. Its photos stay where they are: nothing is moved, deleted or trashed. The snackbar says "Group removed. Your photos are untouched."
+- **Not duplicates** does not apply to manual groups: there is no such button on them. The period analyzed does not apply to them either, and neither do the ignored pairs of similar groups (a merge or an add does not check them).
+- **Trash**: as for the other groups, with *Undo*. A manual group shows only while two of its items are outside the trash; restoring one brings it back.
+- **Elsewhere**: manual groups count in the tile's "items to review". They are left out of the timeline stacks, of the slideshow's skip-duplicates option and of the Stats category rows. The viewer's group strip shows the manual group of an item that is in one, in place of its automatic group.
 
 ```mermaid
 flowchart TD
@@ -57,7 +71,7 @@ The screen is a full-screen route above the tabs (`AppRoutes.duplicates`, with t
 | `DuplicateRepository` | [duplicate_repository.dart](../../lib/core/database/duplicate_repository.dart) | Hash candidates, saved hashes, group rebuilds, ignored pairs. |
 | `MediaIndexRepository.duplicateGroups` | [media_index_repository.dart](../../lib/core/database/media_index_repository.dart) | Groups filtered by a selection. |
 | `DuplicateGroup` | [duplicate_group.dart](../../lib/domain/duplicate_group.dart) | A group, best item first. |
-| Tables | [database.md](../database.md#duplicate_groups) | `assets.content_hash`, `d_hash`, `p_hash`, `duplicate_groups`, `duplicate_members`, `ignored_pairs`. |
+| Tables | [database.md](../database.md#duplicate_groups) | `assets.content_hash`, `d_hash`, `p_hash`, `duplicate_groups`, `duplicate_members`, `ignored_pairs`; manual groups: `manual_groups`, `manual_group_items` ([database.md](../database.md#manual-duplicate-groups)). |
 
 Detection rules and the "Best" choice are in [analysis-engine.md](../analysis-engine.md#exact-duplicates) and [analysis-engine.md](../analysis-engine.md#similar-photos).
 
@@ -74,9 +88,17 @@ Detection rules and the "Best" choice are in [analysis-engine.md](../analysis-en
 - **Not duplicates during the first analysis**: the group goes at once; the regrouping waits for the scan in progress.
 - **Large text**: the group's buttons stack when they do not fit side by side.
 - **A period that leaves a copy out**: the copy inside the period has no group, since its twin is outside; widening the period brings the group back.
+- **Fewer than two items** when the user creates a group: no group is made from one item; at least two are needed.
+- **A manual group with fewer than two items outside the trash**: gone from the screens, like the other groups; restoring an item brings it back.
+- **A merge**: the union of the items; an item in both groups is shown and counted once.
+- **An item in a manual group and in an analysed group**: shown in both; *Clean all groups* and the counts take it once.
+- **Analysis again**: manual groups stay, whatever the analysis finds.
 
 ## Tests
 
+- [manual_groups_test.dart](../../test/core/media/manual_groups_test.dart): a group needs two different items and its first is the best, adding keeps the order and counts only new items, merging gives the union with an item in both counted once, merging takes automatic groups' items too, an item in several groups, a group survives a new analysis, "Not duplicates" does not apply, a group goes with fewer than two items outside the trash, deleting a group keeps its items.
+- [manual_group_flow_test.dart](../../test/features/duplicates/manual_group_flow_test.dart): Compare groups the selection and opens it, one item is not a group, the selection is added to an existing group or starts a new one from the menu, two groups merge into one with an item in both counted once, Ungroup deletes the group and not the photos.
+- [app_database_test.dart](../../test/core/database/app_database_test.dart): schema version 8, and migration 7 → 8 adds the manual group tables and keeps the data.
 - [duplicates_flow_test.dart](../../test/features/duplicates/duplicates_flow_test.dart): tile and its count, the period applied to the tile and the screen and reset from its chip, no tile without duplicates, clean all keeps the best, keeping every copy, opening a photo full screen.
 - [duplicate_sort_flow_test.dart](../../test/features/duplicates/duplicate_sort_flow_test.dart): the screen sorted by most duplicates (opened from All media, which also guards the hero fix below), a timeline sorted by duplicates, Albums folders sorted by duplicates.
 - [duplicate_sort_test.dart](../../test/core/media/duplicate_sort_test.dart): the duplicates order of the index (largest groups first, a group together, ascending, chunks, a trashed copy), duplicates per folder.
@@ -89,3 +111,4 @@ Detection rules and the "Best" choice are in [analysis-engine.md](../analysis-en
 - The confidence score is stored but not shown.
 - Sharpness picks the best photo of bursts and similar groups of the same resolution; a member below the blur threshold is labelled **Blurry** under its resolution.
 - Similar videos (same duration, resolution and close dates) are not detected yet.
+- When any manual group changes (created, items added, merged, ungrouped), every pick on the duplicates screen returns to the defaults, for all the groups of that screen. This is a current limitation, not a feature: the picks of the other groups are lost too.

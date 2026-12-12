@@ -97,3 +97,4 @@ One file per feature is added as each feature is built.
 | [0032](decisions/0032-open-source-without-ads.md) | Open source, without ads |
 | [0033](decisions/0033-release-signing.md) | Release signing from a key outside the repository |
 | [0034](decisions/0034-wider-similarity-tolerance.md) | Wider similarity tolerance, through the time window |
+| [0035](decisions/0035-manual-duplicate-groups-in-the-database.md) | Manual duplicate groups in their own tables |

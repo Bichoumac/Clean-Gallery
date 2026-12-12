@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-12-12 — Issue #23
+Last updated: 2026-12-12 — Issue #24
 
 ## Commands
 
@@ -44,7 +44,7 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 
 | File | What it checks |
 | --- | --- |
-| [app_database_test.dart](../test/core/database/app_database_test.dart) | Schema version, migration 1 → 2 with a trashed item, later migrations up to 5 → 6 (user albums), enum storage, foreign keys, cascade delete (assets, user albums), settings repository. |
+| [app_database_test.dart](../test/core/database/app_database_test.dart) | Schema version, migration 1 → 2 with a trashed item, later migrations up to 5 → 6 (user albums) and 7 → 8 (manual groups), enum storage, foreign keys, cascade delete (assets, user albums), settings repository. |
 | [user_album_repository_test.dart](../test/core/database/user_album_repository_test.dart) | User albums: creating, adding (only new items counted), several albums per item, trash and missing items, removing, forgetting, cover, rename, delete and restore. |
 | [user_albums_test.dart](../test/features/user_albums/user_albums_test.dart) | User albums in the app: My albums, name rules, adding from a selection and the viewer, *Already in it*, remove with Undo, rename, delete with Undo. |
 | [onboarding_controller_test.dart](../test/features/onboarding/onboarding_controller_test.dart) | Permission flow for granted, limited and denied access; persistence of completion. |
@@ -63,6 +63,8 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 | [cleanup_flow_test.dart](../test/features/cleanup/cleanup_flow_test.dart) | Stats rows of the cleanup lists, Select all and move to trash, large video threshold, blurry photos measured and listed. |
 | [duplicates_test.dart](../test/core/media/duplicates_test.dart) | Only size collisions hashed, exact groups, no re-read, filter by folder, trash and undo, changed file, favorite kept, burst groups, a burst saved twice. |
 | [duplicates_flow_test.dart](../test/features/duplicates/duplicates_flow_test.dart) | Duplicates tile and count, screen, clean all with summary, keep every copy, open a photo full screen. |
+| [manual_groups_test.dart](../test/core/media/manual_groups_test.dart) | Manual groups: two different items needed and the first is the best, adding keeps the order, merge gives the union, an item in several groups, a group survives a new analysis, no Not duplicates, fewer than two items outside the trash, deleting keeps the items (issue #24). |
+| [manual_group_flow_test.dart](../test/features/duplicates/manual_group_flow_test.dart) | Manual groups in the app: Compare opens the Manual chip, one item is not a group, add to an existing group or a new one, merge two groups, Ungroup keeps the photos (issue #24). |
 | [perceptual_hash_test.dart](../test/analysis/perceptual_hash_test.dart) | Hamming distance, area resize; the same photo recompressed, resized, brightened, cropped stays close; 40 unrelated scenes stay apart (false positive regression). |
 | [similarity_test.dart](../test/analysis/similarity_test.dart) | Multi-index search against brute force, union-find, strict and loose rules, aspect ratio, chains, ignored pairs, certain groups, presets, High groups a scene reframed minutes later (issue #19), confidence, a mixed photo set. |
 | [duplicates_test.dart](../test/core/media/duplicates_test.dart) (period) and [similar_photos_test.dart](../test/core/media/similar_photos_test.dart) (period) | Items outside the duplicate period are neither hashed nor grouped; similar photos of the period only, every photo still measured, the period's first. |

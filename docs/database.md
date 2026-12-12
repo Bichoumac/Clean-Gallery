@@ -2,7 +2,7 @@
 
 The app stores its index, analysis results, trash, albums, saved slideshows, memories, rituals and settings in a local SQLite database managed by Drift. It runs on a background isolate so queries never block the UI. This file lists the schema, indexes and migration history.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-12 — Issue #24
 
 Source: [tables.dart](../lib/core/database/tables.dart), [app_database.dart](../lib/core/database/app_database.dart).
 
@@ -53,7 +53,7 @@ The media index: one row per photo or video, keyed by its MediaStore id. Every l
 
 ### `duplicate_groups`
 
-Used since M3 by [DuplicateRepository](../lib/core/database/duplicate_repository.dart): groups of kind `exact` and `burst` are deleted and rebuilt after each duplicate scan, then groups of kind `similar` (M4); `duplicate_members.is_suggested_keep` marks the best item of the whole group ([analysis-engine.md](analysis-engine.md#exact-duplicates)). Trashed items stay in their groups; screens leave them out.
+Used since M3 by [DuplicateRepository](../lib/core/database/duplicate_repository.dart): groups of kind `exact` and `burst` are deleted and rebuilt after each duplicate scan, then groups of kind `similar` (M4); `duplicate_members.is_suggested_keep` marks the best item of the whole group ([analysis-engine.md](analysis-engine.md#exact-duplicates)). Trashed items stay in their groups; screens leave them out. Groups the user makes by hand are not here: they are kept in their own tables, which no scan touches ([manual groups](#manual-duplicate-groups)).
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -82,6 +82,29 @@ Pairs the user marked as "not duplicates" (M4): every pair of a similar group's 
 | `asset_b` | INTEGER FK → `assets.id` |
 
 Primary key: (`asset_a`, `asset_b`).
+
+### Manual duplicate groups
+
+Groups the user builds by hand from a selection, adds photos to, or merges (issue #24, schema version 8, [ADR 0035](decisions/0035-manual-duplicate-groups-in-the-database.md)). They are kept apart from the analysis's groups, so *Analyze the library again* and every new scan leave them alone. They are shown with the kind **Manual**; "Not duplicates" does not apply to them ([duplicates.md](features/duplicates.md#manual-groups)).
+
+Two tables, `manual_groups` and `manual_group_items` ([tables.dart](../lib/core/database/tables.dart), [ManualGroupRepository](../lib/core/database/manual_group_repository.dart)).
+
+#### `manual_groups`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | INTEGER PK autoincrement | |
+| `created_at` | DATETIME | When the group was made |
+
+#### `manual_group_items`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `group_id` | INTEGER FK → `manual_groups.id` | Cascade delete: deleting a group removes its list, never the files |
+| `asset_id` | INTEGER FK → `assets.id` | Cascade delete: an item deleted for good leaves every group |
+| `position` | INTEGER | Order in the group from 0; the item at 0 carries the **Best** badge |
+
+Primary key: (`group_id`, `asset_id`): an item is in a group once. An item can be in several groups, manual or analysed ([features/duplicates.md](features/duplicates.md#manual-groups)). No index on these tables.
 
 ### `trash_entries`
 
@@ -250,3 +273,4 @@ Every schema change:
 | 6 | M8 | Tables `user_albums` and `user_album_items`, index `user_album_items_asset`. |
 | 7 | M9 | Tables `slideshows`, `slideshow_items`, `memories` and `rituals`, index `slideshow_items_asset`. |
 | 2 | M3 | Media index: `assets.bucket_id`, `taken_at`, `media_revision`; indexes `assets_taken_at`, `assets_bucket_id`. The table is rebuilt (`alterTable`): rows written by the M2 trash move their date from `capture_at` to `taken_at`, since `capture_at` is now reserved for the engine. |
+| 8 | Issue #24 | Tables `manual_groups` and `manual_group_items` (manual duplicate groups). Nothing is read again; the analysis's tables are unchanged. |
