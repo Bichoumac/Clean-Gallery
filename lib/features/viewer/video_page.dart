@@ -24,7 +24,7 @@ class VideoPage extends ConsumerStatefulWidget {
     required this.isCurrent,
     required this.controlsVisible,
     required this.onTap,
-    this.bottomInset = 0,
+    required this.bottomInset,
     super.key,
   });
 
@@ -244,9 +244,9 @@ class _VideoControlsState extends State<VideoControls> {
                 ),
                 // Above the viewer's action bar, which sits above the system
                 // navigation bar: [VideoControls.bottomInset] is both heights
-                // added up. The viewer gives it, nothing is read from the
-                // MediaQuery: the viewer's Scaffold takes its bottom inset
-                // out of the body. (A SafeArea minimum took the larger of the
+                // added up. The viewer gives the bottom inset; it is not read
+                // from the MediaQuery, as the viewer's Scaffold takes it out
+                // of the body. (A SafeArea minimum took the larger of the
                 // two, and the slider ended up under the action bar.)
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(

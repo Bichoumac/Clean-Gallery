@@ -8,7 +8,7 @@ Last updated: 2026-12-12 — Issue #23
 
 ### Fixed
 
-- **Undo snackbar over the viewer's action bar** ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)): after *Move to trash* in the viewer, the *Moved to trash · Undo* snackbar hid the trash button, so several photos could not be trashed in a row. The group strip and the action bar are now the viewer's bottom bar, and the snackbar floats above them. The video progress bar also clears the action bar with any navigation bar height.
+- **Undo snackbar over the viewer's action bar** ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)): after *Move to trash* in the viewer, the *Moved to trash · Undo* snackbar hid the trash button, so several photos could not be trashed in a row. The group strip and the action bar are now the viewer's bottom bar, and the snackbar floats above them.
 
 ## [1.1.0] — 2026-11-11
 

@@ -352,10 +352,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
             // would lay the photo out above it, and the photo would land high
             // then jump down as the keyboard closes.
             resizeToAvoidBottomInset: false,
-            // The group strip, then the actions. In the Scaffold's bottom bar,
-            // not over the body, so a snackbar floats above them (above the
-            // strip too, when it shows) and the trash button stays free. The
-            // bar keeps its height while the controls fade out.
+            // The group strip, then the actions. Laid out by the Scaffold as
+            // its bottom bar (the body runs behind it), so a snackbar floats
+            // above them (above the strip too, when it shows) and the trash
+            // button stays free. The bar keeps its height while the controls
+            // fade out.
             extendBody: true,
             bottomNavigationBar: items.isEmpty
                 ? null

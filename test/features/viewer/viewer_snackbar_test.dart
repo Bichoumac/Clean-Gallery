@@ -3,9 +3,7 @@ import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/router/compact_nav_bar.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
-// The other viewer tests import material.dart too; the replacement package
-// is not a dependency yet.
-// ignore: deprecated_member_use
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,9 +166,13 @@ void main() {
     await tapReachable(tester, trash);
     final before = snackCard(tester);
 
-    // Tap the photo: the controls fade out, the bar keeps its room.
+    // Tap the photo: the controls fade out, the bar keeps its room. The
+    // photo waits for a double tap before it takes the tap for a single one.
+    expect(trash.hitTestable(), findsOneWidget);
     await tester.tapAt(tester.getCenter(find.byType(PageView)));
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
+    expect(trash.hitTestable(), findsNothing);
     expect(snackBar, findsOneWidget);
     final card = snackCard(tester);
     expect(card, before);

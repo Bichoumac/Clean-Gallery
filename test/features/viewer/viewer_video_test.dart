@@ -1,9 +1,6 @@
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
-// The other viewer tests import material.dart too; the replacement package
-// is not a dependency yet.
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // A fake player platform: no other way to give the viewer a ready video.
@@ -103,6 +100,8 @@ void main() {
       expect(control.hitTestable(), findsOneWidget);
       expect(tester.getRect(control).bottom, lessThanOrEqualTo(bar.top));
     }
+    // 16 dp of room above the action bar, the inset counted once.
+    expect(bar.top - tester.getRect(slider).bottom, closeTo(16, 1));
     // And the trash button of the bar itself can still be reached.
     expect(
       find.byIcon(Icons.delete_outline_rounded).hitTestable(),
