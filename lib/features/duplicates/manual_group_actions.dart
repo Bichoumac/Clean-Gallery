@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clean_gallery/core/database/manual_group_repository.dart';
 import 'package:clean_gallery/core/media/duplicates.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
@@ -31,8 +32,8 @@ Future<void> compareItems(
   final repository = ref.read(manualGroupRepositoryProvider);
   final ids = [for (final item in items) item.id];
   final existing = await repository.findExact(ids);
-  final id = existing ?? await repository.create(ids);
-  if (id == null) {
+  final created = existing == null ? await repository.createChecked(ids) : null;
+  if (existing == null && created == null) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.compareNeedTwo)));
@@ -42,6 +43,10 @@ Future<void> compareItems(
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.compareAlreadyGrouped)));
+  } else if (created!.ignoredPair) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(_createdIgnoredSnack(l10n, repository, created));
   }
   unawaited(
     router.push(
@@ -81,17 +86,19 @@ Future<void> addToManualGroup(
   final ids = [for (final item in items) item.id];
   switch (choice) {
     case _NewGroup():
-      final id = await repository.create(ids);
+      final created = await repository.createChecked(ids);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            persist: false,
-            content: Text(
-              id == null ? l10n.compareNeedTwo : l10n.manualGroupCreated,
-            ),
-            action: id == null ? null : _openAction(l10n, router),
-          ),
+          created == null
+              ? SnackBar(content: Text(l10n.compareNeedTwo))
+              : created.ignoredPair
+              ? _createdIgnoredSnack(l10n, repository, created)
+              : SnackBar(
+                  persist: false,
+                  content: Text(l10n.manualGroupCreated),
+                  action: _openAction(l10n, router),
+                ),
         );
     case _ExistingGroup(:final group):
       final result = await repository.add(group.manualId, ids);
@@ -120,6 +127,21 @@ Future<void> addToManualGroup(
         );
   }
 }
+
+/// "Group created", warning that photos marked "Not duplicates" are in it,
+/// with Undo.
+SnackBar _createdIgnoredSnack(
+  AppLocalizations l10n,
+  ManualGroupRepository repository,
+  ManualChange created,
+) => SnackBar(
+  persist: false,
+  content: Text(l10n.manualGroupCreatedIgnored),
+  action: SnackBarAction(
+    label: l10n.actionUndo,
+    onPressed: () => unawaited(repository.restore(created.undo)),
+  ),
+);
 
 SnackBarAction _openAction(AppLocalizations l10n, GoRouter router) =>
     SnackBarAction(

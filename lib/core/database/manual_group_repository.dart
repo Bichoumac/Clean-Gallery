@@ -39,9 +39,15 @@ final class ManualGroupRepository {
   Future<int?> findExact(Iterable<String> ids) async {
     final wanted = _keys(ids).toSet();
     if (wanted.length < 2) return null;
+    // A group shows only its items outside the trash: compare with those.
+    final trashed = {
+      for (final row in await _db.select(_db.trashEntries).get()) row.assetId,
+    };
     final members = <int, Set<int>>{};
     for (final row in await _db.select(_db.manualGroupItems).get()) {
-      (members[row.groupId] ??= {}).add(row.assetId);
+      if (!trashed.contains(row.assetId)) {
+        (members[row.groupId] ??= {}).add(row.assetId);
+      }
     }
     for (final MapEntry(:key, :value) in members.entries) {
       if (value.length == wanted.length && value.containsAll(wanted)) {
@@ -54,7 +60,15 @@ final class ManualGroupRepository {
   /// Creates a group of the items with [ids], the best of them first.
   /// Returns its id, or `null` when fewer than two different items are
   /// given.
-  Future<int?> create(Iterable<String> ids, {DateTime? now}) async {
+  Future<int?> create(Iterable<String> ids, {DateTime? now}) async =>
+      (await createChecked(ids, now: now))?.groupId;
+
+  /// As [create], also telling whether a pair marked "Not duplicates" is
+  /// together in the new group, with what undoes it.
+  Future<ManualChange?> createChecked(
+    Iterable<String> ids, {
+    DateTime? now,
+  }) async {
     final keys = _keys(ids);
     if (keys.length < 2) return null;
     return await _db.transaction(() async {
@@ -64,7 +78,11 @@ final class ManualGroupRepository {
             ManualGroupsCompanion.insert(createdAt: now ?? DateTime.now()),
           );
       await _insert(id, await _bestFirst(keys), from: 0);
-      return id;
+      return ManualChange(
+        groupId: id,
+        ignoredPair: await _ignoredTogether(keys, const []),
+        undo: ManualBackup._(const [], const [], drop: id),
+      );
     });
   }
 
@@ -241,12 +259,14 @@ final class ManualGroupRepository {
   }
 
   /// [keys] with the best item ([pickBest]) first and the others in their
-  /// order. Items that are not indexed cannot be ranked and keep their
-  /// place.
+  /// order. Items that are not indexed or are in the trash cannot be
+  /// ranked and keep their place: a trashed item never becomes the best.
   Future<List<int>> _bestFirst(List<int> keys) async {
+    final trashed = _db.selectOnly(_db.trashEntries)
+      ..addColumns([_db.trashEntries.assetId]);
     final rows = await (_db.select(
       _db.assets,
-    )..where((t) => t.id.isIn(keys))).get();
+    )..where((t) => t.id.isIn(keys) & t.id.isNotInQuery(trashed))).get();
     if (rows.isEmpty) return keys;
     final best = pickBest([for (final row in rows) row.toMediaItem()]);
     final bestKey = int.parse(best.id);

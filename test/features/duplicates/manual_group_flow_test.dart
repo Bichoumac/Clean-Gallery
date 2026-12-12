@@ -305,4 +305,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Move 1 to trash'), findsOneWidget);
   });
+
+  testApp('Compare on photos marked "Not duplicates" says so, with Undo', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await tester.runAsync(
+      () =>
+          containerOf(tester)
+              .read(duplicateRepositoryProvider)
+              .ignorePairs(['1', '2']),
+    );
+    await selectAndChoose(tester, [0, 1], 'Compare');
+    expect(
+      find.text(
+        'Group created. Some photos in it were marked '
+        '\u201cNot duplicates\u201d.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ungroup'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsNothing);
+    expect(await groupCount(tester), 0);
+  });
+
+  testApp('a new group from the menu warns about "Not duplicates"', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await tester.runAsync(
+      () =>
+          containerOf(tester)
+              .read(duplicateRepositoryProvider)
+              .ignorePairs(['3', '4']),
+    );
+    await selectAndChoose(tester, [2, 3], 'Add to a group');
+    await tester.tap(find.text('New group'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Group created. Some photos in it were marked '
+        '\u201cNot duplicates\u201d.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await groupCount(tester), 0);
+  });
 }

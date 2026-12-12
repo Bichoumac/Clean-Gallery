@@ -318,6 +318,7 @@
   "duplicatesMergedIgnored": "Groupes fusionnés. Certaines photos ont été marquées « Pas des doublons ».",
   "manualGroupAddedIgnored": "{count, plural, =1{1 élément ajouté au groupe. Certaines photos ont été marquées « Pas des doublons ».} other{{count} éléments ajoutés au groupe. Certaines photos ont été marquées « Pas des doublons ».}}",
   "compareAlreadyGrouped": "Ces photos sont déjà dans un groupe.",
+  "manualGroupCreatedIgnored": "Groupe créé. Certaines photos ont été marquées « Pas des doublons ».",
   "manualGroupCreated": "Groupe créé.",
   "manualGroupAdded": "{count, plural, =0{Déjà dans le groupe.} =1{1 élément ajouté au groupe.} other{{count} éléments ajoutés au groupe.}}",
 

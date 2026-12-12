@@ -340,6 +340,30 @@ void main() {
     expect(await groups(), ['manual: 1,5']);
   });
 
+  test('a trashed favorite is not the best after a merge', () async {
+    await (db.update(db.assets)..where((t) => t.id.equals(5))).write(
+      const AssetsCompanion(isFavorite: Value(true)),
+    );
+    await container.read(trashRepositoryProvider).trash([
+      items[4],
+    ], retentionDays: 30);
+    final a = (await repository.create(['3', '4']))!;
+    final b = (await repository.create(['5', '2']))!;
+    await repository.merge([a, b], const []);
+    // 5 is a favorite but in the trash: the best of the others comes first.
+    expect(await groups(), ['manual: 2,3,4']);
+  });
+
+  test('the same items are found when the others are in the trash', () async {
+    await repository.create(['3', '4', '5']);
+    await container.read(trashRepositoryProvider).trash([
+      items[4],
+    ], retentionDays: 30);
+    expect(await groups(), ['manual: 3,4']);
+    expect(await repository.findExact(['4', '3']), isNotNull);
+    expect(await repository.findExact(['3', '4', '5']), isNull);
+  });
+
   test('deleting a group keeps its items', () async {
     final id = (await repository.create(['3', '4']))!;
     await repository.delete(id);
