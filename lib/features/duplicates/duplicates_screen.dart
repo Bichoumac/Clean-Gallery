@@ -317,7 +317,8 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
   }
 
   /// Merges the ticked [groups] into one manual group, then leaves the
-  /// merge mode. Picks are forgotten (see [DuplicateSelection]).
+  /// merge mode. Saved picks of the kept group count only while its best is
+  /// unchanged (see [DuplicateSelection]).
   Future<void> _merge(List<DuplicateGroup> groups) async {
     final merged = await mergeGroups(context, ref, groups);
     if (merged && mounted) {

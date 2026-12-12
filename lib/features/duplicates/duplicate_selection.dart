@@ -9,9 +9,10 @@ part 'duplicate_selection.g.dart';
 ///
 /// By default every item but the one to keep is picked; the state only
 /// records the groups the user changed, by group id, with the item to keep
-/// they were made for: once the item to keep changes (a photo removed from a
-/// manual group, a split, a merge, an Undo), the saved picks are dropped and
-/// the defaults apply again, so the new item to keep is never picked.
+/// they were made for: while the item to keep differs (a photo removed from
+/// a manual group, a split, a merge, an Undo), the saved picks are ignored
+/// and the defaults apply, so the new item to keep is never picked. They are
+/// not deleted: they apply again if the item to keep comes back (Undo).
 @riverpod
 class DuplicateSelection extends _$DuplicateSelection {
   @override

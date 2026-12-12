@@ -1,4 +1,5 @@
 import 'package:clean_gallery/core/media/duplicates_tile.dart';
+import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/features/duplicates/duplicates_screen.dart';
@@ -510,5 +511,124 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(strip().group.items.map((i) => i.id), ['3', '1', '2']);
+  });
+
+  /// Opens the viewer on the manual group's Best, from the duplicates screen.
+  Future<void> openViewerOnGroup(WidgetTester tester) async {
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Best'));
+    await tester.pumpAndSettle();
+  }
+
+  GroupStrip? strip(WidgetTester tester) =>
+      tester.widgetList<GroupStrip>(find.byType(GroupStrip)).firstOrNull;
+
+  for (final size in [3, 2]) {
+    testApp('photos trashed from the strip of a group of $size stay in it', (
+      tester,
+    ) async {
+      await pumpTestApp(tester, media: source());
+      await createGroups(tester, [
+        [for (var id = 1; id <= size; id++) '$id'],
+      ]);
+      await openViewerOnGroup(tester);
+      expect(strip(tester)!.group.items, hasLength(size));
+
+      await tester.tap(find.text('Trash').last);
+      await tester.pumpAndSettle();
+      // The trashed photo stays in the strip, dimmed, with its Undo.
+      expect(strip(tester)!.group.items, hasLength(size));
+      expect(strip(tester)!.onUndo, isNotNull);
+    });
+  }
+
+  testApp('a removal does not put its group back on another photo', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    // Photo 4 is in no group. Open the grid's photo 3 in the viewer.
+    await tester.tap(find.byType(MediaThumbnail).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MediaThumbnail).at(2));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNotNull);
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+    await tester.runAsync(
+      () => containerOf(tester).read(mediaActionsProvider).trash([
+        testItem(3, takenAt: now.subtract(const Duration(hours: 3))),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+  });
+
+  /// Opens the split mode of a manual group of four.
+  Future<void> startSplit(WidgetTester tester) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3', '4'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Split'));
+    await tester.pumpAndSettle();
+  }
+
+  testApp('a ticked photo that left the group does not count for a split', (
+    tester,
+  ) async {
+    await startSplit(tester);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Pick for the split').at(0));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Split 2 photos into a new group'), findsOneWidget);
+
+    // One of the ticked photos leaves the group (another screen).
+    final repository = containerOf(tester).read(manualGroupRepositoryProvider);
+    final id = (await tester.runAsync(
+      () async =>
+          (await containerOf(tester)
+                  .read(appDatabaseProvider)
+                  .select(
+                    containerOf(tester).read(appDatabaseProvider).manualGroups,
+                  )
+                  .get())
+              .single
+              .id,
+    ))!;
+    await tester.runAsync(() => repository.removeItem(id, 4));
+    await tester.pumpAndSettle();
+    final button = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.textContaining('Split ').last,
+        matching: find.byType(FilledButton),
+      ),
+    );
+    // One ticked photo is left; counting the one that left would enable it.
+    expect(button.onPressed, isNull, reason: 'one ticked photo is left');
+  });
+
+  testApp('split mode shows no trash dimming', (tester) async {
+    await startSplit(tester);
+    final scrim = Theme.of(tester.element(find.byType(Scaffold).first))
+        .colorScheme
+        .scrim
+        .withValues(alpha: 0.35);
+    final dimming = find.byWidgetPredicate(
+      (w) => w is ColoredBox && w.color == scrim,
+    );
+    await tester.tap(find.byTooltip('Pick for the split').at(0));
+    await tester.pumpAndSettle();
+    expect(dimming, findsNothing);
   });
 }

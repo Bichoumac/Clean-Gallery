@@ -562,6 +562,21 @@ void main() {
     },
   );
 
+  test(
+    'splitting out the best shown re-picks when the stored first is trashed',
+    () async {
+      await favorite(5);
+      final id = (await repository.create(['5', '2']))!;
+      await repository.add(id, ['3', '4', '1']);
+      await favorite(4);
+      await trash(4); // photo 5, stored first; the best shown is 2
+      expect(await groups(), ['manual: 2,3,4,1']);
+      await repository.split(id, [2, 1]);
+      // The best of 3 and 4 is the favorite 4; the moved pair has 1 first.
+      expect(await groups(), unorderedEquals(['manual: 4,3', 'manual: 1,2']));
+    },
+  );
+
   test('deleting a group keeps its items', () async {
     final id = (await repository.create(['3', '4']))!;
     await repository.delete(id);

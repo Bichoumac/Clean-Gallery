@@ -231,6 +231,32 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     await removeFromGroup(context, ref, group, item);
   }
 
+  /// Reads the manual group of the strip again after a change of the manual
+  /// groups (a removal, an Undo), so its best matches the database. Photos
+  /// trashed from the strip in this visit stay in it. Trash changes do not
+  /// come here: they leave the strip as it is.
+  Future<void> _reloadManualGroup() async {
+    final old = _group;
+    final id = old != null && old.isManual ? old.id : _manualId;
+    if (id == null) return;
+    final fresh = await ref.read(libraryGroupsByItemProvider.future);
+    if (!mounted) return;
+    final reloaded = fresh.values.where((g) => g.id == id).firstOrNull;
+    setState(() {
+      _group = reloaded == null
+          ? null
+          : reloaded.copyWith(
+              items: [
+                ...reloaded.items,
+                for (final member in old?.items ?? const <MediaItem>[])
+                  if (_trashed.contains(member.id) &&
+                      !reloaded.items.any((i) => i.id == member.id))
+                    member,
+              ],
+            );
+    });
+  }
+
   Future<void> _restore(MediaItem item) async {
     setState(() {
       _trashed = {..._trashed}..remove(item.id);
@@ -320,20 +346,15 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     }
     // A manual group that changed (a photo removed, an Undo) is read again:
     // its best shown must match the database. Kept and trashed marks stay.
-    ref.listen(libraryGroupsByItemProvider, (_, next) {
-      final fresh = next.value;
-      final old = _group;
-      final id = old != null && old.isManual ? old.id : _manualId;
-      if (id == null || fresh == null) return;
-      setState(
-        () => _group = fresh.values.where((g) => g.id == id).firstOrNull,
-      );
+    ref.listen(manualGroupChangesProvider, (_, _) {
+      unawaited(_reloadManualGroup());
     });
     final groups = ref.watch(libraryGroupsByItemProvider).value;
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];
       _group = groups[current.id];
       _groupFor = current.id;
+      _manualId = null;
       _kept = {};
       _trashed = {};
       _trashLog = [];
