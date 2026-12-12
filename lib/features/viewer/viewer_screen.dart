@@ -74,6 +74,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// the bars then leave in steps, and the controls fading out moved down
   /// with them, stopping and starting again. Reset when the screen turns.
   EdgeInsets _barsPadding = EdgeInsets.zero;
+
+  /// The group strip and the actions at the bottom.
+  final GlobalKey _bottomKey = GlobalKey();
   Orientation? _barsOrientation;
   bool _zoomed = false;
   bool _precachedInitial = false;
@@ -200,6 +203,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     unawaited(HapticFeedback.selectionClick());
     setState(() => _kept = {..._kept, item.id});
     if (_nextToSort(item.id) case final next?) _open(next, items);
+  }
+
+  /// Height of the group strip and the actions, so a snackbar can sit above
+  /// them. Zero while the controls are hidden.
+  double _bottomBarsHeight() {
+    if (!_controlsVisible) return 0;
+    final box = _bottomKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.height : 0;
   }
 
   Future<void> _trash(MediaItem item) async {
@@ -460,6 +471,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                 AppMotion.standard,
                               ),
                               child: DecoratedBox(
+                                key: _bottomKey,
                                 decoration: const BoxDecoration(
                                   gradient: LinearGradient(
                                     begin: Alignment.bottomCenter,
@@ -499,6 +511,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                       ),
                                     _ActionBar(
                                       item: items[index],
+                                      snackBarOffset: _bottomBarsHeight,
                                       onEdit: () => _edit(items[index]),
                                     ),
                                   ],
@@ -663,10 +676,17 @@ const _actionBarHeight = 64.0;
 /// of the thumb: share, favorite, edit (photos), add to album, details,
 /// move to trash.
 class _ActionBar extends ConsumerWidget {
-  const _ActionBar({required this.item, required this.onEdit});
+  const _ActionBar({
+    required this.item,
+    required this.onEdit,
+    required this.snackBarOffset,
+  });
 
   final MediaItem item;
   final VoidCallback onEdit;
+
+  /// Height to keep free above the bottom of the screen for a snackbar.
+  final double Function() snackBarOffset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -718,7 +738,9 @@ class _ActionBar extends ConsumerWidget {
             IconButton(
               tooltip: l10n.actionTrash,
               color: Colors.white,
-              onPressed: () => trashWithUndo(context, ref, [item]),
+              onPressed: () => trashWithUndo(context, ref, [
+                item,
+              ], bottomOffset: snackBarOffset()),
               icon: const Icon(Icons.delete_outline_rounded),
             ),
           ],

@@ -70,6 +70,38 @@ void main() {
     expect(tester.getRect(share), before);
   });
 
+  testApp('the undo snackbar sits above the actions, so trash repeats', (
+    tester,
+  ) async {
+    tester.view
+      ..padding = const FakeViewPadding(top: 72, bottom: 144)
+      ..viewPadding = const FakeViewPadding(top: 72, bottom: 144);
+    addTearDown(tester.view.reset);
+    await openViewerAt(tester, 0);
+    final trash = find.byIcon(Icons.delete_outline_rounded);
+
+    await tester.tap(trash);
+    await tester.pumpAndSettle();
+    // The snackbar's own card, not the margin around it.
+    final snack = find
+        .descendant(of: find.byType(SnackBar), matching: find.byType(Material))
+        .first;
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(
+      tester.getRect(snack).bottom,
+      lessThanOrEqualTo(tester.getRect(trash).top),
+    );
+    expect(tester.getRect(snack).overlaps(tester.getRect(trash)), isFalse);
+
+    // The trash button can be tapped again, and Undo still works.
+    await tester.tap(trash);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+  });
+
   testApp('zoomed in: one finger pans instead of changing page', (
     tester,
   ) async {
