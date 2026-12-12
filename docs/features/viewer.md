@@ -2,7 +2,7 @@
 
 Full-screen photo and video viewer, opened from any grid.
 
-Last updated: 2026-11-04 — Visual refresh
+Last updated: 2026-12-12 — Issue #23
 
 ## Purpose
 
@@ -21,7 +21,7 @@ Show one item at a time, full screen, with swiping between the items of the grid
    - a double tap on the right half jumps 10 s forward, on the left half 10 s back; each further tap in a row on the same side adds 10 s (+20 s, +30 s…);
    - sliding left or right in the top quarter of the video sets the speed, from 0.25× to 2× in steps of 0.25 every 40 dp. There a horizontal slide does not move to the next item; lower down it does;
    - a single tap shows or hides the controls at once (product owner: no delay). A second tap within 300 ms makes a double tap, which jumps and puts the controls back as they were.
-7. The top bar shows the back button, date and file name, and for photos **Scan a document** ([scan.md](scan.md)); after saving, the viewer shows the page. The **actions** are at the bottom, within reach of the thumb (product owner, 2026-10-28): **share**, **favorite**, **edit** (photos only, the [editor](editor.md); after saving, the viewer shows the new photo), **add to album** ([user-albums.md](user-albums.md)), **details** (the [info panel](#info-panel)), **move to trash** (with *Undo*); after trashing, the next item is shown, and the viewer closes when nothing is left.
+7. The top bar shows the back button, date and file name, and for photos **Scan a document** ([scan.md](scan.md)); after saving, the viewer shows the page. The **actions** are at the bottom, within reach of the thumb (product owner, 2026-10-28): **share**, **favorite**, **edit** (photos only, the [editor](editor.md); after saving, the viewer shows the new photo), **add to album** ([user-albums.md](user-albums.md)), **details** (the [info panel](#info-panel)), **move to trash** (with *Undo*); after trashing, the next item is shown, and the viewer closes when nothing is left. The *Moved to trash · Undo* snackbar floats above the action bar (and above the [group strip](#group-strip) when it shows), so the buttons stay usable: several photos can be trashed in a row, and *Undo* still restores the last one.
 8. Back returns to the grid.
 9. **A photo in a duplicate group** (identical copies, burst or similar photos): the [group strip](#group-strip) at the bottom.
 
@@ -32,7 +32,7 @@ Asked by the product owner on 2026-10-28: sort a group of duplicates without lea
 - When the photo shown is in a duplicate group, above the action bar, the bottom of the screen shows *N duplicates · tap to compare* and the group's thumbnails in a row that scrolls sideways, the suggested one first with an accent **Best** pill (the duplicates screen's best pick, see [duplicates.md](duplicates.md)), the photo shown in an accent frame.
 - **Tap a thumbnail**: the viewer shows that photo. A copy outside the grid's list (e.g. a WhatsApp copy while browsing Camera) opens in a viewer of its own, in place of this one.
 - **Trash** (outlined) moves the photo shown to the app trash and shows the next one of the group still to sort; **Keep** (accent) puts a check on it and shows the next one. Going round the group, then staying put once everything is sorted.
-- Trashed photos stay in the strip, dimmed with a trash icon; tapping one restores it. **Undo** (left of the buttons) restores the last one. No snack bar: it would cover the buttons.
+- Trashed photos stay in the strip, dimmed with a trash icon; tapping one restores it. **Undo** (left of the buttons) restores the last one. No snack bar: *Undo* is the strip's own button.
 - The strip keeps the group as it was when the viewer reached it, so it stays while its photos go to the trash (a group of one is no longer a group). Swiping to a photo outside the group looks its group up again; kept checks are forgotten then (they are not saved).
 - It hides with the other controls (tap the photo), and is not shown on videos, whose playback controls are at the bottom.
 - An item in a certain group and a similar group shows its certain group (`groupsByItem`, as the stacks of the timelines).

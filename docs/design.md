@@ -2,7 +2,7 @@
 
 Visual identity of Clean Gallery, **Éclat Soleil**: palette, typography, shapes, components, motion and logo. The interface disappears around the photos and shows its character only where there are none.
 
-Last updated: 2026-11-04 — Visual refresh
+Last updated: 2026-12-12 — Issue #23
 
 Why this direction: [ADR 0028](decisions/0028-warm-eclat-identity.md). The mockups show an earlier yellow accent; the values here are the current ones. Built as described in the [visual refresh](visual-refresh.md).
 
@@ -195,7 +195,7 @@ Albums and Stats use tiles instead of lists: two columns, 10 dp apart, with some
 - Long press a thumbnail to start; drag without lifting to select a range; tap to add or remove.
 - Selected cell: shrunk by 10 dp with 14 dp corners and a 22 dp accent check top left; other cells show a white ring.
 - The navigation bar is replaced by the **selection bar** at the same place and size: close, "N selected", then up to four action icons (share, favorite, trash; restore and delete for good in the trash); beyond four actions, the fourth place is a **More** menu (⋮) with the rest (add to album, select all…).
-- **Snackbars** float above the bar; those with a button (Undo, Open) close by themselves like the others (`persist: false`), so they never hide the bar for long.
+- **Snackbars** float above the bar; in the viewer, above the action bar and the group strip. Those with a button (Undo, Open) close by themselves like the others (`persist: false`), so they never hide the bar for long.
 
 ## Album tiles
 
