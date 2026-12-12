@@ -161,6 +161,76 @@ final class ManualGroupRepository {
     });
   }
 
+  /// Takes the item with [assetKey] out of group [groupId]; the file and
+  /// the item's other groups are untouched. When it was the best, the best
+  /// of the rest outside the trash ([pickBest]) takes position 0 and the
+  /// others keep their order. A group left with fewer than two items is
+  /// deleted. Returns what [restore] needs to put the item back at its
+  /// place, or `null` when the group or the item is not there.
+  Future<ManualBackup?> removeItem(int groupId, int assetKey) =>
+      _db.transaction(() async {
+        final members = await _members(groupId);
+        if (!members.contains(assetKey)) return null;
+        final backup = await _backup([groupId]);
+        final rest = [
+          for (final key in members)
+            if (key != assetKey) key,
+        ];
+        await removeItems(groupId, [assetKey]);
+        await _settle(groupId, rest, wasBest: members.first == assetKey);
+        return backup;
+      });
+
+  /// Moves the items with [assetKeys] out of group [groupId] into a new
+  /// group, the best of them ([pickBest], outside the trash) first. The
+  /// original keeps the rest, its best chosen again when it left, and is
+  /// deleted with fewer than two items. Returns the new group and what
+  /// [restore] needs to put both groups back as they were. `null` when the
+  /// group is missing, fewer than two of the items are in it, or they are
+  /// all its items.
+  Future<ManualSplit?> split(
+    int groupId,
+    Iterable<int> assetKeys, {
+    DateTime? now,
+  }) => _db.transaction(() async {
+    final members = await _members(groupId);
+    final moved = [
+      for (final key in members)
+        if (assetKeys.contains(key)) key,
+    ];
+    if (moved.length < 2 || moved.length == members.length) return null;
+    final backup = await _backup([groupId]);
+    final rest = [
+      for (final key in members)
+        if (!moved.contains(key)) key,
+    ];
+    final id = await _db
+        .into(_db.manualGroups)
+        .insert(ManualGroupsCompanion.insert(createdAt: now ?? DateTime.now()));
+    await _insert(id, await _bestFirst(moved), from: 0);
+    await removeItems(groupId, moved);
+    await _settle(groupId, rest, wasBest: moved.contains(members.first));
+    return ManualSplit(
+      groupId: id,
+      undo: ManualBackup._(backup.groups, backup.items, drop: id),
+    );
+  });
+
+  /// After items left group [groupId], [rest] being the ones that stay in
+  /// order: deletes the group below two items, else puts the best of [rest]
+  /// first when the best left.
+  Future<void> _settle(
+    int groupId,
+    List<int> rest, {
+    required bool wasBest,
+  }) async {
+    if (rest.length < 2) {
+      await _deleteRow(groupId);
+    } else if (wasBest) {
+      await _reorder(groupId, await _bestFirst(rest));
+    }
+  }
+
   /// Deletes group [id] and its list; the files stay. Returns what
   /// [restore] needs to bring it back, or `null` when there was no such
   /// group.
@@ -310,6 +380,18 @@ final class ManualAdd {
   /// Whether a pair marked "Not duplicates" is now together in the group
   /// for the first time.
   final bool ignoredPair;
+}
+
+/// What [ManualGroupRepository.split] did.
+final class ManualSplit {
+  /// Wraps the result.
+  const ManualSplit({required this.groupId, required this.undo});
+
+  /// The new group.
+  final int groupId;
+
+  /// Gives to [ManualGroupRepository.restore] to put both groups back.
+  final ManualBackup undo;
 }
 
 /// What [ManualGroupRepository.merge] did.

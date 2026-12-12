@@ -364,6 +364,128 @@ void main() {
     expect(await repository.findExact(['3', '4', '5']), isNull);
   });
 
+  Future<Map<int, int>> positions(int groupId) async => {
+    for (final row in await (db.select(
+      db.manualGroupItems,
+    )..where((t) => t.groupId.equals(groupId))).get())
+      row.assetId: row.position,
+  };
+
+  test('removing a photo that is not the best, and undoing', () async {
+    final id = (await repository.create(['3', '4', '5']))!;
+    final backup = (await repository.removeItem(id, 4))!;
+    expect(await groups(), ['manual: 3,5']);
+    expect(await db.select(db.assets).get(), hasLength(5), reason: 'files');
+
+    await repository.restore(backup);
+    expect(await groups(), ['manual: 3,4,5']);
+    expect((await positions(id))[4], 1, reason: 'back at its place');
+  });
+
+  test('removing the best picks the best of the rest, and undoing', () async {
+    await (db.update(db.assets)..where((t) => t.id.equals(5))).write(
+      const AssetsCompanion(isFavorite: Value(true)),
+    );
+    final id = (await repository.create(['3', '4', '5']))!;
+    expect(await groups(), ['manual: 5,3,4']);
+    final backup = (await repository.removeItem(id, 5))!;
+    // 3 and 4: 3 has the larger file.
+    expect(await groups(), ['manual: 3,4']);
+    await repository.removeItem(id, 3);
+    await repository.restore(backup);
+    expect(await groups(), ['manual: 5,3,4']);
+
+    // The favorite is the best of the rest: it goes first.
+    final other = (await repository.create(['1', '2', '5']))!;
+    expect(await groups(), contains('manual: 5,1,2'));
+    await repository.removeItem(other, 1);
+    expect(await groups(), contains('manual: 5,2'));
+  });
+
+  test(
+    'removing down to one item removes the group; undo brings it back',
+    () async {
+      final id = (await repository.create(['3', '4']))!;
+      final backup = (await repository.removeItem(id, 4))!;
+      expect(await groups(), isEmpty);
+      expect(await db.select(db.manualGroups).get(), isEmpty);
+      expect(await repository.removeItem(id, 3), isNull, reason: 'gone');
+      await repository.restore(backup);
+      expect(await groups(), ['manual: 3,4']);
+    },
+  );
+
+  test('removing from a manual group leaves the automatic group', () async {
+    await syncAndScan();
+    await repository.create(['1', '2', '3']);
+    final id = (await db.select(db.manualGroups).getSingle()).id;
+    await repository.removeItem(id, 1);
+    expect(await groups(), unorderedEquals(['similar: 1,2', 'manual: 3,2']));
+  });
+
+  test('a removed photo stays in its other groups', () async {
+    final a = (await repository.create(['3', '4', '5']))!;
+    await repository.create(['3', '5']);
+    await repository.removeItem(a, 3);
+    expect(await groups(), unorderedEquals(['manual: 4,5', 'manual: 3,5']));
+  });
+
+  test('splitting two photos out of four, and undoing', () async {
+    final id = (await repository.create(['2', '3', '4', '5']))!;
+    expect(await groups(), ['manual: 2,3,4,5']);
+    final result = (await repository.split(id, [4, 5]))!;
+    expect(await groups(), unorderedEquals(['manual: 2,3', 'manual: 4,5']));
+    expect(result.groupId, isNot(id));
+
+    await repository.restore(result.undo);
+    expect(await groups(), ['manual: 2,3,4,5']);
+    expect((await db.select(db.manualGroups).getSingle()).id, id);
+    expect(await positions(id), {2: 0, 3: 1, 4: 2, 5: 3});
+  });
+
+  test('splitting the best out gives the rest a new best', () async {
+    await (db.update(db.assets)..where((t) => t.id.equals(5))).write(
+      const AssetsCompanion(isFavorite: Value(true)),
+    );
+    final id = (await repository.create(['2', '3', '4', '5']))!;
+    expect(await groups(), ['manual: 5,2,3,4']);
+    await repository.split(id, [5, 4]);
+    // The new group: favorite 5 first; the rest: 2 has the larger file.
+    expect(await groups(), unorderedEquals(['manual: 5,4', 'manual: 2,3']));
+  });
+
+  test(
+    'a split below two items removes the original; bad splits do nothing',
+    () async {
+      final id = (await repository.create(['3', '4', '5']))!;
+      expect(await repository.split(id, [4]), isNull);
+      expect(await repository.split(id, [3, 4, 5]), isNull);
+      final result = (await repository.split(id, [3, 4]))!;
+      expect(await groups(), ['manual: 3,4']);
+      await repository.restore(result.undo);
+      expect(await groups(), ['manual: 3,4,5']);
+    },
+  );
+
+  test(
+    'a split photo stays in its other groups and automatic groups',
+    () async {
+      await syncAndScan();
+      final a = (await repository.create(['1', '3', '4', '5']))!;
+      await repository.create(['4', '5']);
+      await repository.split(a, [4, 5]);
+      expect(
+        await groups(),
+        unorderedEquals([
+          'similar: 1,2',
+          'manual: 3,1',
+          'manual: 4,5',
+          'manual: 4,5',
+        ]),
+      );
+    },
+  );
+
   test('deleting a group keeps its items', () async {
     final id = (await repository.create(['3', '4']))!;
     await repository.delete(id);

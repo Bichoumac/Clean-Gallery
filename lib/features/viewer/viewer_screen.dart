@@ -12,6 +12,7 @@ import 'package:clean_gallery/core/theme/app_theme.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/media_item.dart';
+import 'package:clean_gallery/features/duplicates/manual_group_actions.dart';
 import 'package:clean_gallery/features/user_albums/user_album_actions.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/info_panel.dart';
@@ -213,6 +214,18 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     await ref.read(mediaActionsProvider).trash([item]);
   }
 
+  /// Takes [item] out of the manual [group]; the strip drops it at once.
+  Future<void> _removeFromGroup(DuplicateGroup group, MediaItem item) async {
+    final rest = [
+      for (final member in group.items)
+        if (member.id != item.id) member,
+    ];
+    setState(
+      () => _group = rest.length < 2 ? null : group.copyWith(items: rest),
+    );
+    await removeFromGroup(context, ref, group, item);
+  }
+
   Future<void> _restore(MediaItem item) async {
     setState(() {
       _trashed = {..._trashed}..remove(item.id);
@@ -395,6 +408,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                       : null,
                                   onTrash: inGroup
                                       ? () => unawaited(_trash(shown))
+                                      : null,
+                                  onRemove: inGroup && group.isManual
+                                      ? () => unawaited(
+                                          _removeFromGroup(group, shown),
+                                        )
                                       : null,
                                   onUndo: _trashLog.isEmpty
                                       ? null

@@ -357,4 +357,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(await groupCount(tester), 0);
   });
+
+  testApp('a photo is removed from a manual group, and put back', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Move 2 to trash'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove from group').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Removed from the group. The photo is untouched.'),
+      findsOneWidget,
+    );
+    expect(find.text('Move 1 to trash'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move 2 to trash'), findsOneWidget);
+  });
+
+  testApp('photos are split out of a manual group, and put back', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3', '4'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsOneWidget);
+
+    await tester.tap(find.text('Split'));
+    await tester.pumpAndSettle();
+    // The first two photos; each one ticked turns its button into "Keep".
+    await tester.tap(find.byTooltip('Select for the trash').at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Select for the trash').at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Split 2 photos into a new group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsNWidgets(2));
+    expect(await groupCount(tester), 2);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsOneWidget);
+    expect(await groupCount(tester), 1);
+  });
+
+  testApp('the viewer strip removes a photo from a manual group', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await tester.tap(find.byType(DuplicatesTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Best'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    expect(await groupCount(tester), 0);
+  });
 }

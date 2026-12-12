@@ -230,6 +230,76 @@ Future<void> ungroup(
     );
 }
 
+/// Takes [item] out of the manual [group]: the photo is not trashed and its
+/// file is not touched, and it stays in its other groups. The snackbar
+/// offers Undo, which puts it back at its place and restores the best.
+Future<void> removeFromGroup(
+  BuildContext context,
+  WidgetRef ref,
+  DuplicateGroup group,
+  MediaItem item,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final backup = await repository.removeItem(
+    group.manualId,
+    int.parse(item.id),
+  );
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        persist: false,
+        content: Text(
+          backup == null
+              ? l10n.manualGroupGone
+              : l10n.duplicatesRemovedFromGroup,
+        ),
+        action: backup == null
+            ? null
+            : SnackBarAction(
+                label: l10n.actionUndo,
+                onPressed: () => unawaited(repository.restore(backup)),
+              ),
+      ),
+    );
+}
+
+/// Moves the photos with [ids] out of the manual [group] into a new group
+/// (its best chosen by `pickBest`). The snackbar offers Undo, which puts both
+/// groups back as they were. Returns whether a group was made.
+Future<bool> splitGroup(
+  BuildContext context,
+  WidgetRef ref,
+  DuplicateGroup group,
+  List<String> ids,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final result = await repository.split(group.manualId, [
+    for (final id in ids) ?int.tryParse(id),
+  ]);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        persist: false,
+        content: Text(
+          result == null ? l10n.manualGroupGone : l10n.duplicatesSplitDone,
+        ),
+        action: result == null
+            ? null
+            : SnackBarAction(
+                label: l10n.actionUndo,
+                onPressed: () => unawaited(repository.restore(result.undo)),
+              ),
+      ),
+    );
+  return result != null;
+}
+
 /// What the user picked in the [_AddToGroupSheet].
 sealed class _GroupChoice {
   const _GroupChoice();

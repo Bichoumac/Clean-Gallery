@@ -319,6 +319,11 @@
   "manualGroupAddedIgnored": "{count, plural, =1{1 élément ajouté au groupe. Certaines photos ont été marquées « Pas des doublons ».} other{{count} éléments ajoutés au groupe. Certaines photos ont été marquées « Pas des doublons ».}}",
   "compareAlreadyGrouped": "Ces photos sont déjà dans un groupe.",
   "manualGroupCreatedIgnored": "Groupe créé. Certaines photos ont été marquées « Pas des doublons ».",
+  "duplicatesRemoveFromGroup": "Retirer du groupe",
+  "duplicatesRemovedFromGroup": "Retirée du groupe. La photo est intacte.",
+  "duplicatesSplit": "Scinder",
+  "duplicatesSplitButton": "{count, plural, =1{Scinder 1 photo en un nouveau groupe} other{Scinder {count} photos en un nouveau groupe}}",
+  "duplicatesSplitDone": "Nouveau groupe créé. Vos photos sont intactes.",
   "manualGroupCreated": "Groupe créé.",
   "manualGroupAdded": "{count, plural, =0{Déjà dans le groupe.} =1{1 élément ajouté au groupe.} other{{count} éléments ajoutés au groupe.}}",
 
