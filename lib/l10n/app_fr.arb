@@ -571,7 +571,7 @@
   "slideshowAlbum": "Album",
   "settingsUpdates": "Mises à jour",
   "settingsReleaseCheck": "Rechercher les nouvelles versions",
-  "settingsReleaseCheckHelp": "Une fois par semaine, à l'ouverture de l'application, demande à GitHub le numéro de la dernière version. Rien sur vous, votre téléphone ou vos photos n'est envoyé. Désactivé par défaut.",
+  "settingsReleaseCheckHelp": "Au plus une fois par semaine, à l'ouverture de l'application ou à son retour au premier plan, demande à GitHub le numéro de la dernière version. Rien sur vous, votre téléphone ou vos photos n'est envoyé. Désactivé par défaut.",
   "releaseTitle": "La version {version} est disponible",
   "@releaseTitle": {"placeholders": {"version": {"type": "String"}}},
   "releaseBody": "Une version plus récente de Clean Gallery est publiée. Ouvrez sa page pour la télécharger.",

@@ -30,7 +30,7 @@ Lorsque vous ouvrez la carte ou la mini-carte d'une photo, l'application demande
 
 ### Nouvelles versions (facultatif, désactivé par défaut)
 
-Si vous activez *Rechercher les nouvelles versions* dans les réglages, l'application demande à GitHub, au plus une fois par semaine à son ouverture, quel est le numéro de la dernière version publiée. Cette demande ne contient aucune information sur vous, votre téléphone ou vos photos ; GitHub reçoit, comme pour toute page web, votre adresse IP. S'il existe une version plus récente, l'application l'indique et propose d'ouvrir sa page dans votre navigateur. Sans connexion, la recherche est reportée d'une semaine. Désactivée, l'application ne fait aucune demande de ce genre. En savoir plus : [déclaration de confidentialité de GitHub](https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement).
+Si vous activez *Rechercher les nouvelles versions* dans les réglages, l'application demande à GitHub, au plus une fois par semaine, à son ouverture ou à son retour au premier plan, quel est le numéro de la dernière version publiée. Cette demande ne contient aucune information sur vous, votre téléphone ou vos photos ; GitHub reçoit, comme pour toute page web, votre adresse IP. S'il existe une version plus récente, l'application l'indique et propose d'ouvrir sa page dans votre navigateur. Sans connexion, la recherche est reportée d'une semaine. Désactivée, l'application ne fait aucune demande de ce genre. En savoir plus : [déclaration de confidentialité de GitHub](https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement).
 
 ### Partage
 
@@ -82,7 +82,7 @@ When you open the map or a photo's mini map, the app requests map images from Op
 
 ### New versions (optional, off by default)
 
-If you turn on *Check for new releases* in Settings, the app asks GitHub, at most once a week when it opens, which is the latest published release. The request contains nothing about you, your phone or your photos; GitHub receives your IP address, as for any web page. If a newer version exists, the app says so and offers to open its page in your browser. Without a connection, the check is postponed for a week. While it is off, the app makes no such request. Learn more: [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+If you turn on *Check for new releases* in Settings, the app asks GitHub, at most once a week, when it opens or comes back to the foreground, which is the latest published release. The request contains nothing about you, your phone or your photos; GitHub receives your IP address, as for any web page. If a newer version exists, the app says so and offers to open its page in your browser. Without a connection, the check is postponed for a week. While it is off, the app makes no such request. Learn more: [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ### Sharing
 

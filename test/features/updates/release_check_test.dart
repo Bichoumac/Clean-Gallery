@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clean_gallery/core/app_links.dart';
 import 'package:clean_gallery/core/database/settings_repository.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
@@ -160,6 +162,45 @@ void main() {
       now = start.add(const Duration(days: 7));
       await resume(tester);
       expect(releases.requests, 2);
+      expect(find.text('Version 1.10.0 is available'), findsOneWidget);
+    });
+
+    testApp('the time is saved before the request, not after it', (
+      tester,
+    ) async {
+      // A request that never ends: the time must already be stored.
+      final releases = FakeReleaseChecker()
+        ..pending = Completer<String?>().future;
+      final db = inMemoryDatabase();
+      addTearDown(db.close);
+      await pumpTestApp(
+        tester,
+        settings: enabled,
+        releases: releases,
+        database: db,
+        clock: () => start,
+      );
+      expect(releases.requests, 1);
+      expect(
+        await SettingsRepository(db).read(SettingKeys.lastReleaseCheck),
+        start.toIso8601String(),
+      );
+    });
+
+    testApp('a last check in the future (clock set back) is due: it runs', (
+      tester,
+    ) async {
+      final releases = FakeReleaseChecker(tag: 'v1.10.0');
+      await pumpTestApp(
+        tester,
+        settings: AppSettings(
+          releaseCheckEnabled: true,
+          lastReleaseCheck: start.add(const Duration(days: 2)),
+        ),
+        releases: releases,
+        clock: () => start,
+      );
+      expect(releases.requests, 1);
       expect(find.text('Version 1.10.0 is available'), findsOneWidget);
     });
 

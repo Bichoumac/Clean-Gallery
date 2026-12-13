@@ -28,7 +28,7 @@ Last updated: 2026-12-13 — Issue #27
 | — | Issue #24 (manual duplicate groups: create, add, merge) | Branch `feat/issue-24-manual-groups`, PR #32, see [below](#issue-24-manual-duplicate-groups) |
 | — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, PR #33, see [below](#issue-25-group-thumbnails-in-clean-mode) |
 | — | Issue #26 (Trash behaves like a regular album: viewer, long press to select) | Branch `feat/issue-26-trash-as-album`, PR #34, see [below](#issue-26-trash-as-a-regular-album) |
-| — | Issue #27 (opt-in weekly check for a newer release) | Branch `feat/issue-27-opt-in-release-check`, see [below](#issue-27-opt-in-check-for-new-releases) |
+| — | Issue #27 (opt-in weekly check for a newer release) | Branch `feat/issue-27-opt-in-release-check`, PR #36, see [below](#issue-27-opt-in-check-for-new-releases) |
 | — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
@@ -98,7 +98,7 @@ Reported in [issue #27](https://github.com/Bichoumac/Clean-Gallery/issues/27). B
 - **Decisions** (product owner): opt-in, off by default; no background job (as the trash purge); latest tag only; skipped without network, no retry for a week.
 - **Decisions** (developer): a new ADR (0036) rather than a note in ADR 0022 (another server, purpose and trigger); `ReleaseChecker` interface in `lib/platform/` with `GithubReleaseChecker` (`dart:io`, no new dependency, generic client name, 10 s timeout); the page opened is built from the tag, not taken from the answer; the attempt time is saved before the request; pre-release tags are never offered; any button of the pop-up counts as seen; F-Droid: note in [release.md](release.md#f-droid), no build flavour; `clockProvider` added so tests can use a fake clock.
 - **Docs**: PRIVACY.md (French and English), [platform-android.md](platform-android.md#permissions) (INTERNET), [release.md](release.md), [settings.md](features/settings.md).
-- **Tests**: [release_check_test.dart](../test/features/updates/release_check_test.dart) ([testing.md](testing.md#current-coverage)); the file does not compile on the previous `main`, where the feature is absent. On a device: not yet checked.
+- **Tests**: [release_check_test.dart](../test/features/updates/release_check_test.dart) ([testing.md](testing.md#current-coverage)); the file does not compile on the previous `main`, where the feature is absent. Review fixes: the timeout now aborts the request (a timer closes the client), the answer is capped at 256 KiB, redirects are not followed (a 3xx is skipped), mounted checks after each await; `GithubReleaseChecker` has its own tests against a loopback server ([github_release_checker_test.dart](../test/platform/android/github_release_checker_test.dart)). On a device: not yet checked.
 
 ## Fixes: Trash viewer position and slideshow forget
 

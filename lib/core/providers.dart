@@ -165,7 +165,7 @@ MusicPlayer musicPlayer(Ref ref) => AndroidMusicPlayer();
 /// Looks up the latest release, for the opt-in weekly check. Overridden in
 /// tests with a fake.
 @Riverpod(keepAlive: true)
-ReleaseChecker releaseChecker(Ref ref) => const GithubReleaseChecker();
+ReleaseChecker releaseChecker(Ref ref) => GithubReleaseChecker();
 
 /// The current time. Overridden in tests with a fake clock.
 @Riverpod(keepAlive: true)

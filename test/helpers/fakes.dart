@@ -502,9 +502,13 @@ class FakeReleaseChecker implements ReleaseChecker {
   /// Number of requests made.
   int requests = 0;
 
+  /// When set, [latestReleaseTag] waits for it instead of answering.
+  Future<String?>? pending;
+
   @override
   Future<String?> latestReleaseTag() async {
     requests++;
+    if (pending != null) return await pending;
     if (offline) throw const SocketException('no network');
     return tag;
   }

@@ -1,5 +1,5 @@
-/// Asks where the project's releases are published which one is the
-/// latest.
+/// Finds the latest release of the project on the site where its releases
+/// are published.
 ///
 /// The only network use outside the map tiles, and only when the user
 /// turned the weekly check on in Settings (ADR 0036). The Android

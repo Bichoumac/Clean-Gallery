@@ -92,7 +92,7 @@ F-Droid builds the app itself from the source, so its requirements are about the
 | Only free dependencies, no Google Play Services, Firebase, ads or analytics | ✓, checked on 2026-11-08 (Dart packages and the Gradle release classpath; a test forbids ad and tracking SDKs) |
 | Public source repository, with a tag per release | To do: make the repository public |
 | Store texts and images in the repository | [fastlane/metadata/android/](../fastlane/metadata/android/) holds the titles and descriptions in English and French; screenshots to add (see [Store listing](#store-listing)) |
-| Anti-features | None expected. The map loads OpenStreetMap tiles, a free network service (no *NonFreeNet*). The opt-in release check ([ADR 0036](decisions/0036-opt-in-release-check.md)) asks GitHub for the latest release and is off by default |
+| Anti-features | To be checked. The map loads OpenStreetMap tiles, a free network service. The opt-in release check ([ADR 0036](decisions/0036-opt-in-release-check.md)) asks GitHub for the latest release and is off by default; GitHub is a non-free service, so *NonFreeNet* may apply and must be checked with F-Droid |
 
 **F-Droid and the release check**: F-Droid updates apps itself, so a build for F-Droid may need the *Check for new releases* setting removed or forced off (its inclusion policy and anti-features list decide; check it when the merge request is prepared). No build flavour exists for this yet: it would be a separate issue. Until then, the setting is off by default and nothing is requested unless the user turns it on.
 

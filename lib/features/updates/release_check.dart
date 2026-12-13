@@ -34,21 +34,23 @@ Future<void> checkForNewRelease(BuildContext context, WidgetRef ref) async {
   if (!releaseCheckDue(ref)) return;
   final settings = ref.read(appSettingsControllerProvider.notifier);
   await settings.setLastReleaseCheck(ref.read(clockProvider)());
+  if (!context.mounted) return;
 
   final String? tag;
   final String installed;
   try {
     tag = await ref.read(releaseCheckerProvider).latestReleaseTag();
+    if (!context.mounted) return;
     installed = await ref.read(platformBridgeProvider).appVersion();
   } on Object {
     return;
   }
+  if (!context.mounted) return;
   if (tag == null || !isNewerRelease(tag, installed)) return;
   final version = releaseVersionOf(tag);
   if (ref.read(appSettingsControllerProvider).dismissedRelease == version) {
     return;
   }
-  if (!context.mounted) return;
 
   // Whatever the answer, the user has seen this version.
   await settings.setDismissedRelease(version);
@@ -71,7 +73,7 @@ Future<void> checkForNewRelease(BuildContext context, WidgetRef ref) async {
       ],
     ),
   );
-  if (open ?? false) {
+  if ((open ?? false) && context.mounted) {
     await ref.read(platformBridgeProvider).openLink(AppLinks.release(tag));
   }
 }
