@@ -55,6 +55,46 @@ void main() {
     expect(find.bySemanticsLabel('Best'), findsOneWidget);
   });
 
+  final thumbsRow = find.descendant(
+    of: find.byType(GroupStrip),
+    matching: find.byType(ListView),
+  );
+
+  testApp('a tall screen shows the thumbnails row, in portrait and in '
+      'landscape at 500 dp', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    expect(thumbsRow, findsOneWidget);
+    expect(find.bySemanticsLabel('Best'), findsOneWidget);
+
+    // Landscape, 800x500 dp: the first height that keeps the thumbnails.
+    tester.view.physicalSize = const Size(2400, 1500);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(thumbsRow, findsOneWidget);
+  });
+
+  testApp('a short screen (800x360) shows the title, Trash and Keep without '
+      'the thumbnails; swiping still moves through the grid', (tester) async {
+    await pumpTestApp(tester, media: source());
+    // After pumpTestApp, which sets a portrait view.
+    tester.view.physicalSize = const Size(2400, 1080);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(thumbsRow, findsNothing);
+    // Nothing can be tapped to compare here: the short title says so.
+    expect(find.text('2 duplicates'), findsOneWidget);
+    expect(find.text('2 duplicates · tap to compare'), findsNothing);
+    expect(find.text('Trash').hitTestable(), findsOneWidget);
+    expect(find.text('Keep').hitTestable(), findsOneWidget);
+    // From well above the strip, so a change of its height does not matter.
+    await tester.flingFrom(const Offset(400, 80), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_2.jpg');
+  });
+
   testApp('a photo outside any group has no strip', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 1);
@@ -260,13 +300,14 @@ void main() {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 0);
     await tapPhoto(tester);
-    // Turn to 800 × 360 dp: the strip and the bar take most of the height.
+    // Turn to 800 × 360 dp: the strip (without its thumbnails, issue #30)
+    // and the bar take the lower half.
     tester.view
       ..physicalSize = const Size(2400, 1080)
       ..devicePixelRatio = 3;
     await tester.pumpAndSettle();
     final strip = tester.getRect(find.byType(GroupStrip));
-    expect(strip.top, lessThan(120));
+    expect(strip.top, greaterThan(150));
     expect(actionButtons.hitTestable(), findsNothing);
     await tapAtPoint(tester, Offset(strip.center.dx, strip.top + 4));
     expect(actionButtons.hitTestable(), findsWidgets);
@@ -293,6 +334,32 @@ void main() {
     await tapPhoto(tester);
     expect(controls, findsWidgets);
     handle.dispose();
+  });
+
+  testApp('a short screen in clean mode fades the whole bottom block, and a '
+      'tap in the band brings the controls back', (tester) async {
+    await pumpTestApp(tester, media: source());
+    tester.view.physicalSize = const Size(2400, 1080);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    double opacity(Finder of) => tester
+        .widgetList<AnimatedOpacity>(
+          find.ancestor(of: of, matching: find.byType(AnimatedOpacity)),
+        )
+        .map((a) => a.opacity)
+        .reduce((a, b) => a < b ? a : b);
+    expect(opacity(find.byType(GroupStrip)), 1);
+
+    await tapAtPoint(tester, const Offset(400, 100));
+    expect(actionButtons.hitTestable(), findsNothing);
+    // The block, strip gradient included, is invisible: no dark band.
+    expect(opacity(find.byType(GroupStrip)), 0);
+    expect(opacity(find.byKey(viewerActionBarKey)), 0);
+    // And it takes no tap: the band is the photo's again.
+    await tapAtPoint(tester, const Offset(400, 300));
+    expect(actionButtons.hitTestable(), findsWidgets);
+    expect(opacity(find.byType(GroupStrip)), 1);
   });
 
   testApp('clean mode fades the rows and the bar, not the thumbnails', (

@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here: one section per milestone until 1.0.0, then one per release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Last updated: 2026-12-13 — Issue #27
+Last updated: 2026-12-13 — Issue #30
 
 ## [Unreleased]
 
@@ -18,6 +18,7 @@ Last updated: 2026-12-13 — Issue #27
 
 ### Fixed
 
+- **Undo snackbar over the top bar in landscape** ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)): on a short screen (under 500 dp high, a phone in landscape) with a duplicate group, the group strip and the action bar left no room, so the snackbar covered the back button and Flutter reported "Floating SnackBar presented off screen". The strip now shows only its title and the Trash and Keep row there, without the thumbnails; taller screens are unchanged. In clean mode on a short screen the whole bottom block fades, and the strip's title no longer says "tap to compare".
 - **The Trash viewer follows the item, not the position**: when an item before the one shown left the trash (the daily purge on return to the app, a sync dropping an item deleted by another app), the viewer kept its position and silently skipped to the next item. It now stays on the item shown; after Restore or Delete for good it still moves to the next one.
 - **Deleting for good now cleans the saved slideshows**: `MediaActions.deleteForever` forgot the trash, albums and manual groups but not the slideshows, so a slideshow kept rows for items deleted for good. Every delete for good (viewer, Trash screen, purge at launch) now removes them, as the slideshow documentation already said.
 - **Undo snackbar over the viewer's action bar** ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)): after *Move to trash* in the viewer, the *Moved to trash · Undo* snackbar hid the trash button, so several photos could not be trashed in a row. The group strip and the action bar are now the viewer's bottom bar, and the snackbar floats above them.

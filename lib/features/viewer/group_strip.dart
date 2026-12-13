@@ -10,10 +10,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Side of a thumbnail of the strip, in logical pixels.
 const _thumbSide = 56.0;
 
+/// Below this screen height, in logical pixels, the strip drops its
+/// thumbnails and keeps the title line and the Trash and Keep row (issue
+/// #30: in landscape on a phone, the full strip and the action bar leave no
+/// room for the undo snackbar under the top bar).
+const _shortViewportHeight = 500.0;
+
 /// The duplicate group of the photo shown in the viewer, at the bottom of
 /// the screen: its thumbnails in a row that scrolls sideways, the suggested
 /// one marked *Best*, and large *Trash* and *Keep* buttons to sort the
-/// group one photo at a time.
+/// group one photo at a time. On a short screen (under 500 dp high, as a
+/// phone in landscape) the thumbnails row is left out.
 ///
 /// Items trashed from the strip stay in it, dimmed, so the group can be
 /// sorted to the end; tapping one restores it. Kept items get a check.
@@ -73,6 +80,12 @@ class GroupStrip extends ConsumerWidget {
   /// `null` for an automatic group or when the item shown is not in it.
   final VoidCallback? onRemove;
 
+  /// Whether the screen is short (under 500 dp high, in any orientation):
+  /// the strip then has no thumbnails row, and the viewer fades the whole
+  /// bottom block in clean mode, since nothing of the strip would stay.
+  static bool isShort(BuildContext context) =>
+      MediaQuery.sizeOf(context).height < _shortViewportHeight;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -80,6 +93,7 @@ class GroupStrip extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final source = ref.watch(mediaSourceProvider);
     final onUndo = this.onUndo;
+    final short = isShort(context);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -112,49 +126,52 @@ class GroupStrip extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
-                    l10n.viewerGroupTitle(group.items.length),
+                    short
+                        ? l10n.viewerGroupTitleShort(group.items.length)
+                        : l10n.viewerGroupTitle(group.items.length),
                     style: textTheme.labelLarge?.copyWith(
                       color: Colors.white70,
                     ),
                   ),
                 ),
               ),
-              SizedBox(
-                height: _thumbSide + 20,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: group.items.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final item = group.items[i];
-                    final isTrashed = trashed.contains(item.id);
-                    final selected = item.id == current;
-                    return _Thumb(
-                      image: source.thumbnail(item, size: 192),
-                      selected: selected,
-                      best: item.id == group.best.id,
-                      kept: kept.contains(item.id),
-                      trashed: isTrashed,
-                      label: [
-                        if (item.id == group.best.id) l10n.duplicatesBest,
-                        if (kept.contains(item.id)) l10n.swipeKeep,
-                        if (isTrashed) l10n.viewerGroupTrashed,
-                      ].join(', '),
-                      // In clean mode a trashed thumbnail stays dimmed but
-                      // restores nothing: Undo is hidden there too.
-                      onTap: () {
-                        if (!isTrashed) {
-                          onOpen(item);
-                        } else if (controlsVisible) {
-                          onRestore(item);
-                        }
-                      },
-                    );
-                  },
+              if (!short)
+                SizedBox(
+                  height: _thumbSide + 20,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: group.items.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) {
+                      final item = group.items[i];
+                      final isTrashed = trashed.contains(item.id);
+                      final selected = item.id == current;
+                      return _Thumb(
+                        image: source.thumbnail(item, size: 192),
+                        selected: selected,
+                        best: item.id == group.best.id,
+                        kept: kept.contains(item.id),
+                        trashed: isTrashed,
+                        label: [
+                          if (item.id == group.best.id) l10n.duplicatesBest,
+                          if (kept.contains(item.id)) l10n.swipeKeep,
+                          if (isTrashed) l10n.viewerGroupTrashed,
+                        ].join(', '),
+                        // In clean mode a trashed thumbnail stays dimmed but
+                        // restores nothing: Undo is hidden there too.
+                        onTap: () {
+                          if (!isTrashed) {
+                            onOpen(item);
+                          } else if (controlsVisible) {
+                            onRestore(item);
+                          }
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+              if (!short) const SizedBox(height: 8),
               _FadesInCleanMode(
                 visible: controlsVisible,
                 child: Padding(

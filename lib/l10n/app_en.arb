@@ -419,6 +419,8 @@
 
   "viewerGroupTitle": "{count, plural, =1{1 duplicate} other{{count} duplicates}} · tap to compare",
   "@viewerGroupTitle": {"placeholders": {"count": {"type": "int"}}},
+  "viewerGroupTitleShort": "{count, plural, =1{1 duplicate} other{{count} duplicates}}",
+  "@viewerGroupTitleShort": {"placeholders": {"count": {"type": "int"}}},
   "viewerGroupTrash": "Trash",
   "viewerGroupTrashed": "in the trash, tap to restore",
   "viewerGroupPhoto": "Photo of the group",

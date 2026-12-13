@@ -158,6 +158,39 @@ void main() {
     expect(await trashed(tester), {'2'});
   });
 
+  // Landscape on a short phone (issue #30): the group strip, without its
+  // thumbnails, and the action bar must leave the top bar free.
+  for (final inset in [0.0, 48.0]) {
+    testApp('the snackbar stays below the top bar in landscape 800x360 with a '
+        'group, bottom inset $inset', (tester) async {
+      tester.view
+        ..padding = FakeViewPadding(bottom: inset * 3)
+        ..viewPadding = FakeViewPadding(bottom: inset * 3);
+      addTearDown(tester.view.reset);
+      await pumpTestApp(tester, media: source());
+      // After pumpTestApp, which sets a portrait view.
+      tester.view.physicalSize = const Size(2400, 1080);
+      await tester.pumpAndSettle();
+      await openPhoto(tester, 0);
+      expect(find.byType(GroupStrip), findsOneWidget);
+      final back = find.byTooltip('Back');
+      final backRect = tester.getRect(back);
+
+      // Trash from the action bar, as the issue describes.
+      await tapReachable(
+        tester,
+        find.descendant(of: find.byKey(viewerActionBarKey), matching: trash),
+      );
+      expect(snackBar, findsOneWidget);
+      expect(find.byType(GroupStrip), findsOneWidget);
+      final card = snackCard(tester);
+      expect(card.top, greaterThanOrEqualTo(backRect.bottom));
+      expect(card.overlaps(backRect), isFalse);
+      expect(back.hitTestable(), findsOneWidget);
+      expect(card.bottom, lessThanOrEqualTo(360 - inset));
+    });
+  }
+
   testApp('the snackbar keeps its place when the controls hide', (
     tester,
   ) async {

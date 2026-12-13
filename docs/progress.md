@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-13 — Issue #27
+Last updated: 2026-12-13 — Issue #30
 
 ## Milestones
 
@@ -29,6 +29,7 @@ Last updated: 2026-12-13 — Issue #27
 | — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, PR #33, see [below](#issue-25-group-thumbnails-in-clean-mode) |
 | — | Issue #26 (Trash behaves like a regular album: viewer, long press to select) | Branch `feat/issue-26-trash-as-album`, PR #34, see [below](#issue-26-trash-as-a-regular-album) |
 | — | Issue #27 (opt-in weekly check for a newer release) | Branch `feat/issue-27-opt-in-release-check`, PR #36, see [below](#issue-27-opt-in-check-for-new-releases) |
+| — | Issue #30 (undo snackbar over the top bar in landscape with a group strip) | Branch `fix/issue-30-strip-landscape-snackbar`, PR #38, see [below](#issue-30-group-strip-on-short-screens) |
 | — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
@@ -59,9 +60,18 @@ Reported by the product owner after 1.0.0 ([issue #19](https://github.com/Bichou
 Reported on 2026-12-12 ([issue #23](https://github.com/Bichoumac/Clean-Gallery/issues/23)). Branch `fix/issue-23-undo-snackbar-above-action-bar`.
 
 - **Done**: the group strip and the action bar are the viewer Scaffold's bottom bar, so the *Moved to trash · Undo* snackbar floats above them and several photos can be trashed in a row; the video controls get the height of the action bar and the system bar from the viewer, since `viewPadding.bottom` is zero in the body of the viewer's Scaffold.
-- **Known**: in landscape on a short screen, the snackbar can cover the top bar while a group strip shows ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)); the strip is not looked up again when the list shrinks after a trash, it shows after a swipe ([issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31)).
+- **Known**: the strip is not looked up again when the list shrinks after a trash, it shows after a swipe ([issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31)).
 - **Timeline selection bar** (check asked in the issue): no change needed. Trashing from a selection closes it in the same step (`media_timeline_view.dart`), so the selection bar is gone when the snackbar shows.
 - **Left**: nothing else in the issue; checks on a device are item 46b of [testing.md](testing.md).
+
+## Issue #30: group strip on short screens
+
+Found while reviewing PR #29 ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)). Branch `fix/issue-30-strip-landscape-snackbar`.
+
+- **Cause**: in landscape on a phone (about 360 dp high) the group strip (about 196 dp) and the action bar took most of the height, so the *Undo* snackbar landed on the top bar and covered the back button; with a large bottom inset Flutter also reported "Floating SnackBar presented off screen".
+- **Decision** (product owner's lead, 2026-12-13): under 500 dp of height the strip shows only its title and the Trash and Keep row, without the thumbnails; taller screens keep the thumbnails. Swiping still moves through the grid. See [viewer.md](features/viewer.md#group-strip).
+- **Done**: `GroupStrip` reads `MediaQuery.sizeOf(context).height`; one shared decision, GroupStrip.isShort, used by the strip and the viewer: in clean mode on a short screen the whole bottom block fades (no empty dark band); the short title has its own string (viewerGroupTitleShort, without "tap to compare"); tests for 800x360 (inset 0 and 48 dp), clean mode and the thumbnails on tall screens.
+- **Left**: nothing else in the issue.
 
 ## Issue #24: manual duplicate groups
 
