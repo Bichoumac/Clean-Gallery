@@ -91,9 +91,7 @@ class ThumbnailLoader(
         } else {
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         }
-        // Includes items in Android's trash, which the Trash screen shows
-        // (ADR 0037); other items are not affected.
-        val uri = MediaStore.setIncludeTrashed(ContentUris.withAppendedId(collection, id))
+        val uri = ContentUris.withAppendedId(collection, id)
         val loaded = try {
             if (fromFile && !isVideo) {
                 decodeScaled(uri, width, height)

@@ -165,12 +165,12 @@ To replay onboarding, clear the app data: `adb shell pm clear com.bichoumac.clea
 | 4 | Allow Media management, trash again | 12+ | No prompt. On Android 11 there is always one. |
 | 5 | Decline the prompt | any | Nothing moves; the snackbar says so. |
 | 6 | Snackbar *Undo* | any | A second prompt (none with Media management); the photo is back in the library after a moment. |
-| 7 | Open Albums → Trash | any | The photo shows with a thumbnail (`setIncludeTrashed` must make it load) and its days left (Android's, typically 30). Items trashed in another gallery show too. |
+| 7 | Open Albums → Trash | any | The photo shows with its days left; **its thumbnail may be blank** (the thumbnail loader is unchanged and `loadThumbnail` has no way to include trashed items). If blank, a follow-up must find another way (Android's, typically 30). Items trashed in another gallery show too. |
 | 8 | Open it in the viewer from the Trash | any | The image shows; for a video, whether it plays (`photo_manager` is not told about trashed items). |
 | 9 | *Restore*, then *Delete for good* on another | any | Restore: prompt, back in the library. Delete for good: whether `createDeleteRequest` accepts an item already in Android's trash. |
 | 10 | *Empty Android's trash* | any | Confirmation, then prompt(s); only Android's items go. *Empty trash* leaves them. |
 | 11 | Trash 1,500 photos from a selection | 16 | Two prompts of 1,000 and 500 items; no crash. |
-| 12 | Build the debug APK | any | The Kotlin changes (`trashMedia`, `systemTrash`, `setIncludeTrashed`) compile: **they were not compiled when written**. |
+| 12 | Build the debug APK | any | The Kotlin changes (`trashMedia`, `systemTrash`) compile: `flutter build apk --debug` succeeds (checked in the fix commit); their behaviour is still to check on a device. |
 
 ### Issue #19 and blurry thumbnails — to verify on a device
 
