@@ -20,6 +20,11 @@ abstract class TrashedItem with _$TrashedItem {
 
     /// Folder it came from, e.g. `Camera`.
     required String originalFolder,
+
+    /// Whether the item is in Android's trash (ADR 0037) rather than the
+    /// app trash. Then [trashedAt] is not known and equals [expiresAt],
+    /// which is Android's `DATE_EXPIRES`.
+    @Default(false) bool inSystemTrash,
   }) = _TrashedItem;
 
   const TrashedItem._();

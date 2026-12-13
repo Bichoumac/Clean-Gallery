@@ -6,6 +6,7 @@ Last updated: 2026-12-13 — Issue #28
 
 - **Status**: Accepted by the product owner on 2026-12-13 (decision below: user setting, app trash by default). No code is written before the PR review; the setting does not ship before the device checks on Samsung and Xiaomi.
 - **Date**: 2026-12-13
+- **Implemented in PR #__PR__** (issue #28). The Samsung and Xiaomi device checks are still open, see [testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device).
 
 ## Context
 

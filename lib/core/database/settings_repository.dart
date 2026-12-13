@@ -12,6 +12,9 @@ abstract final class SettingKeys {
   /// [AppSettings.trashRetentionDays].
   static const trashRetentionDays = 'trash_retention_days';
 
+  /// [AppSettings.trashDestination], by enum name.
+  static const trashDestination = 'trash_destination';
+
   /// [AppSettings.removeGpsOnShare].
   static const removeGpsOnShare = 'remove_gps_on_share';
 
@@ -150,6 +153,11 @@ final class SettingsRepository {
         defaults.trashRetentionDays,
         AppSettings.minRetentionDays,
         AppSettings.maxRetentionDays,
+      ),
+      trashDestination: byName(
+        TrashDestination.values,
+        SettingKeys.trashDestination,
+        defaults.trashDestination,
       ),
       removeGpsOnShare: switch (values[SettingKeys.removeGpsOnShare]) {
         'true' => true,

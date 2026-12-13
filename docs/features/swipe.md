@@ -2,7 +2,7 @@
 
 Sort photos one at a time: swipe left to move a photo to the trash, right to keep it. Opened from the Stats tab.
 
-Last updated: 2026-11-05 — Milestone M11
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
@@ -47,7 +47,7 @@ flowchart TD
 
 - **Oldest first**, in every source (the product owner's choice, 2026-10-27): old photos are the most often forgotten.
 - **One session per source.** Each decision is saved at once (`swipe_history`: session key, order, item, action); a session shows the items of its source not decided yet and not in the trash. Items added since the last visit join the session; items trashed elsewhere leave it.
-- **Trash** goes through the app trash ([trash.md](trash.md)), like every delete; the item can be restored from there for the retention period.
+- **Trash** goes through the trash chosen in Settings ([trash.md](trash.md#two-trashes)), like every delete; the item can be restored from there. With Android's trash the system asks first: if the user declines, the card comes back and a snackbar says nothing was moved.
 - **Undo** removes the last row of the session and reverses its effect. Writes to `swipe_history` run one after the other, so an undo right after a swipe removes that swipe.
 - **Start over** forgets the session's decisions; trashed items stay in the trash and do not come back.
 - Videos show their thumbnail with a play icon; they are not played.

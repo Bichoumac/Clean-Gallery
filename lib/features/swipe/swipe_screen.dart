@@ -66,7 +66,15 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen> {
     unawaited(HapticFeedback.lightImpact());
     final done = await _session.decide(action);
     if (!done) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.favoriteDeclined)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            action == SwipeAction.trash
+                ? l10n.trashDeclined
+                : l10n.favoriteDeclined,
+          ),
+        ),
+      );
     }
   }
 

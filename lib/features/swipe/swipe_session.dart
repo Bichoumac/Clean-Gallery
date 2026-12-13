@@ -126,8 +126,11 @@ class SwipeSession extends _$SwipeSession {
       case SwipeAction.keep:
         return true;
       case SwipeAction.trash:
-        await actions.trash([item]);
-        return true;
+        final moved = await actions.trash([item]);
+        if (moved.isNotEmpty) return true;
+        // Android's trash was declined: the card comes back.
+        await _takeBack();
+        return false;
       case SwipeAction.favorite:
         if (item.isFavorite) return true;
         try {
@@ -141,19 +144,8 @@ class SwipeSession extends _$SwipeSession {
   /// Takes back the last decision: its card comes back on top, a trashed
   /// item is restored and a new favorite is unmarked.
   Future<void> undo() async {
-    final session = state.value;
-    if (session == null || session.decisions.isEmpty) return;
-    final last = session.decisions.last;
-    state = AsyncData(
-      SwipeSessionState(
-        remaining: [last.item, ...session.remaining],
-        decisions: session.decisions.sublist(0, session.decisions.length - 1),
-        returned: last,
-      ),
-    );
-    await _write(
-      () => ref.read(swipeRepositoryProvider).removeLast(source.key),
-    );
+    final last = await _takeBack();
+    if (last == null) return;
     final actions = ref.read(mediaActionsProvider);
     switch (last.action) {
       case SwipeAction.keep:
@@ -169,6 +161,25 @@ class SwipeSession extends _$SwipeSession {
           }
         }
     }
+  }
+
+  /// Brings the last decision's card back on top and forgets the decision;
+  /// returns it, or `null` when there is none.
+  Future<SwipeDecision?> _takeBack() async {
+    final session = state.value;
+    if (session == null || session.decisions.isEmpty) return null;
+    final last = session.decisions.last;
+    state = AsyncData(
+      SwipeSessionState(
+        remaining: [last.item, ...session.remaining],
+        decisions: session.decisions.sublist(0, session.decisions.length - 1),
+        returned: last,
+      ),
+    );
+    await _write(
+      () => ref.read(swipeRepositoryProvider).removeLast(source.key),
+    );
+    return last;
   }
 
   /// Forgets the decisions of this session and starts it again with the

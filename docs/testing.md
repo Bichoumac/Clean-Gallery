@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-12-13 — Issue #31
+Last updated: 2026-12-13 — Issue #28
 
 ## Commands
 
@@ -94,6 +94,7 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 | [trash_repository_test.dart](../test/core/database/trash_repository_test.dart) | Trash order and expiry, live ids, restore, forget, duplicates, days left. |
 | [app_settings_test.dart](../test/core/settings/app_settings_test.dart) | Default, stored and invalid settings, similarity and cleanup settings; sort encoding; view keys. |
 | [trash_flow_test.dart](../test/features/trash/trash_flow_test.dart) | Trash from the viewer with undo, Trash page, restore, delete for good (selected by long press), declined prompt, expiry offer, silent purge, Trash album count. |
+| [system_trash_test.dart](../test/features/trash/system_trash_test.dart) | Android's trash (issue #28, ADR 0037): default setting never asks Android; Android's trash sends `trashMedia`, writes no `trash_entries` row, keeps the item until the system answers, a declined request changes nothing, Undo asks Android again; batches of 2,500 are split in 1,000 and a declined chunk stops the rest; the Trash lists Android's items with days left; restore and delete for good of an Android item (also from the viewer); Empty trash leaves Android's trash; the purge never touches it; the setting is saved under `trash_destination`. |
 | [trash_viewer_test.dart](../test/features/trash/trash_viewer_test.dart) | Trash as a regular album (issue #26): a tap opens the viewer on the item, a long press selects and taps toggle, Empty trash; in the viewer from the Trash the action bar (Restore and Delete for good, no share, edit or trash), swiping through trash items only, days left in the details panel, Restore and Delete for good (next item, previous item, closing, confirmation, cancel, declined prompt); an earlier item leaving the trash keeps the item shown. |
 | [selection_test.dart](../test/features/library/selection_test.dart) | Long press, tap, drag range, trash with undo, favorite, share, back. |
 | [settings_screen_test.dart](../test/features/settings/settings_screen_test.dart) | Theme, language, default columns, corrected dates switch, sensitivity and advanced mode, permission statuses, sort saved and restored. |
@@ -151,6 +152,25 @@ To replay onboarding, clear the app data: `adb shell pm clear com.bichoumac.clea
 | 12 | Kill the app mid-onboarding, relaunch | any | Onboarding restarts from the first page. |
 | 13 | Rotate the screen, change font size to the largest | any | No overflow or clipped text on onboarding pages. |
 | 14 | TalkBack on onboarding | any | Buttons and texts are read; the illustration is skipped. |
+
+### Issue #28 — Android's trash, to verify on a device
+
+**OPEN: none of these is verified yet** (the setting should not ship before the Samsung and Xiaomi checks, [ADR 0037](decisions/0037-use-the-system-trash.md)). Set Settings → Trash → *Move deleted items to* → Android first.
+
+| # | Step | Android | Expected |
+| --- | --- | --- | --- |
+| 1 | Trash a photo from the viewer | Samsung (One UI) | One system prompt; the photo appears in the Samsung Gallery's own Trash (**the open question**), not in the library. |
+| 2 | Same | Xiaomi (HyperOS / MIUI) | Same: does the Xiaomi Gallery list it in its trash? |
+| 3 | Same on Pixel or AOSP | 11, 12+ | The photo is hidden everywhere; Google Photos shows it in its bin (expected, unverified). |
+| 4 | Allow Media management, trash again | 12+ | No prompt. On Android 11 there is always one. |
+| 5 | Decline the prompt | any | Nothing moves; the snackbar says so. |
+| 6 | Snackbar *Undo* | any | A second prompt (none with Media management); the photo is back in the library after a moment. |
+| 7 | Open Albums → Trash | any | The photo shows with a thumbnail (`setIncludeTrashed` must make it load) and its days left (Android's, typically 30). Items trashed in another gallery show too. |
+| 8 | Open it in the viewer from the Trash | any | The image shows; for a video, whether it plays (`photo_manager` is not told about trashed items). |
+| 9 | *Restore*, then *Delete for good* on another | any | Restore: prompt, back in the library. Delete for good: whether `createDeleteRequest` accepts an item already in Android's trash. |
+| 10 | *Empty Android's trash* | any | Confirmation, then prompt(s); only Android's items go. *Empty trash* leaves them. |
+| 11 | Trash 1,500 photos from a selection | 16 | Two prompts of 1,000 and 500 items; no crash. |
+| 12 | Build the debug APK | any | The Kotlin changes (`trashMedia`, `systemTrash`, `setIncludeTrashed`) compile: **they were not compiled when written**. |
 
 ### Issue #19 and blurry thumbnails — to verify on a device
 

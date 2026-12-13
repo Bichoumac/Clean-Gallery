@@ -2,7 +2,7 @@
 
 The Settings tab: display, trash, cleanup, sharing, slideshows and memories, analysis, permissions, and About. The rest of the brief's settings arrive with the features they control.
 
-Last updated: 2026-12-13 — Issue #27
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
@@ -23,7 +23,8 @@ Let the user choose how the app looks and behaves, and see and change its permis
 | Display | Language | System / English / Français | System | Whole app |
 | Display | Grid columns at launch | 2–6 | 4 | Every grid, at launch and immediately |
 | Display | Corrected dates | On / Off | On | Sort, group, filter and date of every timeline: the date the photo was taken (metadata, then file name) or Android's date ([analysis-engine.md](../analysis-engine.md#capture-date)) |
-| Trash | Keep deleted items for | 1–90 days | 30 | Items trashed afterwards |
+| Trash | Move deleted items to | Clean Gallery / Android | Clean Gallery | Every "Move to trash" afterwards ([trash.md](trash.md#two-trashes)); Android's trash asks for a confirmation each time (none with Media management on Android 12+) and keeps items for the period Android sets, typically 30 days |
+| Trash | Keep deleted items for | 1–90 days | 30 | Items trashed afterwards in **Clean Gallery's trash only**; the text says Android decides for its own |
 | Cleanup | Screenshots count as old after | 7 d / 30 d / 90 d / 1 yr | 30 days | The Old screenshots list and its Stats row ([cleanup.md](cleanup.md)) |
 | Cleanup | Videos count as large from | 50 / 100 / 250 / 500 MB | 100 MB | The Large videos list and its Stats row |
 | Sharing | Remove location when sharing | On / Off | On | Default of the share sheet switch |

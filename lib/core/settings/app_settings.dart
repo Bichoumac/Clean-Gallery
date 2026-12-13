@@ -30,6 +30,18 @@ enum LanguagePreference {
   french,
 }
 
+/// Where deleted items go, chosen in Settings ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)).
+enum TrashDestination {
+  /// Clean Gallery's own trash (the default): items are hidden in the app
+  /// and kept for the retention set in Settings.
+  app,
+
+  /// Android's trash (`MediaStore.createTrashRequest`): other gallery apps
+  /// see it too, Android decides how long items stay, and each trash asks
+  /// for a confirmation unless the app has "Media management".
+  system,
+}
+
 /// How often memories are offered, in Settings.
 enum MemoriesFrequency {
   /// No memory card and no notification.
@@ -51,6 +63,10 @@ abstract class AppSettings with _$AppSettings {
   const factory AppSettings({
     /// Days an item stays in the app trash before it can be purged (1–90).
     @Default(30) int trashRetentionDays,
+
+    /// Where "Move to trash" sends items. The retention above applies only
+    /// to [TrashDestination.app].
+    @Default(TrashDestination.app) TrashDestination trashDestination,
 
     /// Whether sharing removes GPS location by default.
     @Default(true) bool removeGpsOnShare,

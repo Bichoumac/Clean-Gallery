@@ -7,6 +7,8 @@ import 'package:clean_gallery/core/media/media_formatting.dart';
 import 'package:clean_gallery/core/media/media_providers.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/router/app_router.dart';
+import 'package:clean_gallery/core/settings/app_settings.dart';
+import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/core/theme/app_theme.dart';
 import 'package:clean_gallery/domain/album.dart';
@@ -245,6 +247,29 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
 
   Future<void> _trash(MediaItem item) async {
     unawaited(HapticFeedback.selectionClick());
+    final system =
+        ref.read(appSettingsControllerProvider).trashDestination ==
+        TrashDestination.system;
+    if (system) {
+      // Android's trash asks first: nothing moves before the answer.
+      final messenger = ScaffoldMessenger.of(context);
+      final l10n = AppLocalizations.of(context);
+      final moved = await ref.read(mediaActionsProvider).trash([item]);
+      if (moved.isEmpty) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.trashDeclined)));
+        return;
+      }
+      if (!mounted) return;
+      _markTrashed(item);
+      return;
+    }
+    _markTrashed(item);
+    await ref.read(mediaActionsProvider).trash([item]);
+  }
+
+  /// Marks [item] as trashed in the group strip and moves to the next
+  /// photo to sort.
+  void _markTrashed(MediaItem item) {
     setState(() {
       _claimMarks();
       _trashed = {..._trashed, item.id};
@@ -258,7 +283,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
           const <MediaItem>[];
       _pendingTarget = listed.any((it) => it.id == next) ? next : null;
     });
-    await ref.read(mediaActionsProvider).trash([item]);
   }
 
   /// Takes [item] out of the manual [group]; the strip drops it at once.
@@ -361,10 +385,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     unawaited(HapticFeedback.selectionClick());
-    await ref.read(mediaActionsProvider).restore([item.id]);
+    final entries = ref.read(trashContentsProvider).value ?? const [];
+    final entry = entries.where((e) => e.item.id == item.id).firstOrNull;
+    final back = entry == null
+        ? 0
+        : await ref.read(mediaActionsProvider).restoreEntries([entry]);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.restoredSnack(1))));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            back == 0 ? l10n.trashRestoreDeclined : l10n.restoredSnack(1),
+          ),
+        ),
+      );
   }
 
   /// Deletes [item] for good after the usual confirmation, with no Undo. The
@@ -459,7 +493,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final fromTrash = widget.args.fromTrash;
     // From the trash the viewer browses the trashed items (the library
     // lists hide them), live: an item restored or deleted leaves the list.
-    final trashList = fromTrash ? ref.watch(trashItemsProvider) : null;
+    final trashList = fromTrash ? ref.watch(trashContentsProvider) : null;
     final list = trashList != null
         ? trashList.whenData((entries) => [for (final e in entries) e.item])
         : ref.watch(visibleMediaListProvider(widget.args.selection));

@@ -3,6 +3,7 @@ import 'package:clean_gallery/domain/geo.dart';
 import 'package:clean_gallery/domain/gray_image.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/domain/media_metadata.dart';
+import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/platform/android/android_platform_bridge.dart';
 import 'package:clean_gallery/platform/android/media_image_providers.dart';
 import 'package:clean_gallery/platform/media_source.dart';
@@ -42,6 +43,31 @@ final class AndroidMediaSource implements MediaSource {
   Future<List<IndexedMedia>> describe(List<String> ids) async => [
     for (final row in await _bridge.mediaDetails(ids)) _toIndexed(row),
   ];
+
+  @override
+  Future<List<TrashedItem>> systemTrash() async {
+    final now = DateTime.now();
+    final items = [
+      for (final row in await _bridge.systemTrash())
+        () {
+          final indexed = _toIndexed(row);
+          final seconds = (row['expires'] as num?)?.toInt() ?? 0;
+          final expires = seconds > 0
+              ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000)
+              : now;
+          return TrashedItem(
+            item: indexed.item,
+            // Android does not say when: the expiry stands in for it.
+            trashedAt: expires,
+            expiresAt: expires,
+            originalFolder: indexed.albumName,
+            inSystemTrash: true,
+          );
+        }(),
+    ];
+    // Latest expiry first: the most recently trashed come first.
+    return items..sort((a, b) => b.expiresAt.compareTo(a.expiresAt));
+  }
 
   @override
   Future<Map<String, String>> contentHashes(List<MediaItem> items) =>

@@ -29,6 +29,7 @@ import 'package:clean_gallery/platform/permission_service.dart';
 import 'package:clean_gallery/platform/platform_bridge.dart';
 import 'package:clean_gallery/platform/release_checker.dart';
 import 'package:clean_gallery/platform/reminder_service.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -153,6 +154,29 @@ Stream<Set<String>> trashedIds(Ref ref) =>
 @Riverpod(keepAlive: true)
 Stream<List<TrashedItem>> trashItems(Ref ref) =>
     ref.watch(trashRepositoryProvider).watchItems();
+
+/// Items in Android's trash ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)),
+/// read from MediaStore each time the provider is read again: after a sync
+/// and after every trash, restore or delete. Empty when the platform
+/// refuses the query (e.g. no media permission).
+@riverpod
+Future<List<TrashedItem>> systemTrashItems(Ref ref) async {
+  try {
+    return await ref.watch(mediaSourceProvider).systemTrash();
+  } on PlatformException {
+    return const [];
+  }
+}
+
+/// What the Trash screen shows: the app trash, then Android's trash.
+///
+/// Android's trash never blocks the list: until it is read, only the app
+/// trash shows.
+@riverpod
+AsyncValue<List<TrashedItem>> trashContents(Ref ref) {
+  final system = ref.watch(systemTrashItemsProvider).value;
+  return ref.watch(trashItemsProvider).whenData((app) => [...app, ...?system]);
+}
 
 /// Platform-specific features. Overridden in tests with a fake.
 @Riverpod(keepAlive: true)

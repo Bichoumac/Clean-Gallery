@@ -9,6 +9,7 @@ import 'package:clean_gallery/domain/gray_image.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/domain/media_metadata.dart';
 import 'package:clean_gallery/domain/slideshow.dart';
+import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/platform/media_source.dart';
 import 'package:clean_gallery/platform/music_player.dart';
 import 'package:clean_gallery/platform/permission_service.dart';
@@ -124,6 +125,33 @@ class FakePlatformBridge implements PlatformBridge {
   }) async {
     favoriteRequests.add(([for (final i in items) i.id], favorite));
     return acceptRequests;
+  }
+
+  /// Trash and restore requests to Android's trash, as `(ids joined by
+  /// commas, trash)`, one
+  /// per call (so one per chunk).
+  final trashRequests = <(String, bool)>[];
+
+  /// Number of items of each request in [trashRequests].
+  final trashChunkSizes = <int>[];
+
+  /// Answers of [trashMedia], in order; once used up, [acceptRequests]
+  /// decides. Lets a test accept the first chunk and decline the next.
+  final trashAnswers = <bool>[];
+
+  /// Called by an accepted [trashMedia], to mirror what Android does (e.g.
+  /// take the items out of a [FakeMediaSource]).
+  void Function(List<MediaItem> items, {required bool trash})? onTrash;
+
+  @override
+  Future<bool> trashMedia(List<MediaItem> items, {required bool trash}) async {
+    trashRequests.add((items.map((i) => i.id).join(','), trash));
+    trashChunkSizes.add(items.length);
+    final accepted = trashAnswers.isEmpty
+        ? acceptRequests
+        : trashAnswers.removeAt(0);
+    if (accepted) onTrash?.call(items, trash: trash);
+    return accepted;
   }
 
   @override
@@ -364,6 +392,18 @@ class FakeMediaSource implements MediaSource {
       version: version,
       revisions: {for (final item in items) item.id: revisions[item.id] ?? 1},
     );
+  }
+
+  /// Items in Android's trash, as [systemTrash] reports them.
+  List<TrashedItem> systemTrashed = [];
+
+  /// Number of [systemTrash] calls.
+  int systemTrashReads = 0;
+
+  @override
+  Future<List<TrashedItem>> systemTrash() async {
+    systemTrashReads++;
+    return [...systemTrashed];
   }
 
   @override

@@ -44,6 +44,23 @@ class MediaActions(
     }
 
     /**
+     * Moves the given items to Android's trash, or takes them out with
+     * `trash = false` (`createTrashRequest`). Replies `true` when applied,
+     * `false` when the user declined, `busy` if another request is open,
+     * `too_many` above [MAX_REQUEST_ITEMS] (Android 16 refuses more).
+     */
+    fun trash(items: List<Item>, trash: Boolean, result: MethodChannel.Result) {
+        if (items.size > MAX_REQUEST_ITEMS) {
+            result.error("too_many", "At most $MAX_REQUEST_ITEMS items per request", null)
+            return
+        }
+        launchRequest(
+            REQUEST_TRASH,
+            result,
+        ) { MediaStore.createTrashRequest(activity.contentResolver, items.map(::uriOf), trash) }
+    }
+
+    /**
      * Deletes the given items for good. Replies `true` when deleted,
      * `false` when the user declined, `busy` if another request is open.
      */
@@ -85,7 +102,11 @@ class MediaActions(
 
     /** Delivers the outcome of a MediaStore request to the waiting call. */
     fun onActivityResult(requestCode: Int, resultCode: Int): Boolean {
-        if (requestCode != REQUEST_FAVORITE && requestCode != REQUEST_DELETE) return false
+        if (requestCode != REQUEST_FAVORITE && requestCode != REQUEST_DELETE &&
+            requestCode != REQUEST_TRASH
+        ) {
+            return false
+        }
         pendingRequest?.success(resultCode == Activity.RESULT_OK)
         pendingRequest = null
         return true
@@ -183,6 +204,10 @@ class MediaActions(
     private companion object {
         const val REQUEST_FAVORITE = 4101
         const val REQUEST_DELETE = 4102
+        const val REQUEST_TRASH = 4103
+
+        /** Most items one MediaStore request may hold (Android 16 and higher). */
+        const val MAX_REQUEST_ITEMS = 2000
 
         /** Cache sub-folder for shared copies, emptied before each share. */
         const val SHARE_DIR = "share"
