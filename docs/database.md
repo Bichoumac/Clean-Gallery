@@ -214,7 +214,7 @@ Known keys are constants in `SettingKeys` ([settings_repository.dart](../lib/cor
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `onboarding_completed` | bool | First-launch flow done |
-| `trash_destination` | `app` / `system` | Where "Move to trash" sends items (default `app`); `system` is Android's trash ([ADR 0037](decisions/0037-use-the-system-trash.md)). No schema change: the `settings` table holds any key |
+| `trash_destination` | `app` / `system` | Where "Move to trash" sends items (default `system`, Android's trash, since the ADR 0037 amendment of 2026-12-13; `app` is Clean Gallery's trash; a stored value is kept) ([ADR 0037](decisions/0037-use-the-system-trash.md)). No schema change: the `settings` table holds any key |
 | `trash_retention_days` | int, 1–90 | Days before a trashed item expires (default 30) |
 | `remove_gps_on_share` | bool | Default of the share sheet's location switch (default `true`) |
 | `default_columns` | int, 2–6 | Grid columns at launch (default 4) |

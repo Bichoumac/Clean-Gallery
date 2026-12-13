@@ -31,6 +31,7 @@ Last updated: 2026-12-13 — Issue #41
 | — | Issue #27 (opt-in weekly check for a newer release) | Branch `feat/issue-27-opt-in-release-check`, PR #36, see [below](#issue-27-opt-in-check-for-new-releases) |
 | — | Issue #30 (undo snackbar over the top bar in landscape with a group strip) | Branch `fix/issue-30-strip-landscape-snackbar`, PR #38, see [below](#issue-30-group-strip-on-short-screens) |
 | — | Issue #31 (group strip refreshed after a trash) | Branch `fix/issue-31-strip-refresh-after-trash`, PR #39, see [below](#issue-31-group-strip-after-a-trash) |
+| — | Default trash destination is Android's trash (ADR 0037 amendment, setting shown) | Branch `feat/default-android-trash`, see [below](#default-trash-destination-android) |
 | — | Issue #41 (follow-ups of the viewer strip and the trash) | Branch `fix/followups-viewer-trash`, see [below](#issue-41-follow-ups-of-the-viewer-strip-and-the-trash) |
 | — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
@@ -566,8 +567,16 @@ Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), f
 - **Choices the ADR left open**: *Empty trash* leaves Android's trash alone (own button); items trashed by other apps are listed when Android's trash is chosen (the default shows the app trash only); chunks of 1,000 (delete for good is chunked the same way); a declined chunk stops the batch; items trashed in Android leave the index at once (as a sync would) and come back with a sync after a restore.
 - **Tests**: [system_trash_test.dart](../test/features/trash/system_trash_test.dart), [system_trash_strip_test.dart](../test/features/viewer/system_trash_strip_test.dart) and the Android's-trash group of `swipe_session_test.dart`.
 - **Review fixes**: Android's trash shows only when chosen (default unchanged); the swipe Undo removes its own history row; declined take-outs change nothing and say so; delete for good reports partial success; `trashMedia` needs an explicit `trash: true`.
-- **Hidden for now** (product owner): `systemTrashEnabled = false` hides the setting until the device checks pass (a test now asserts it, issue #41); swipe Undo ignores a second tap while an Android prompt is open (only then since issue #41); a partly declined Undo of more than 1,000 items says "N of M restored".
-- **Not verified**: the Samsung and Xiaomi device checks and the thumbnail, video and delete behaviours of trashed items are open ([testing.md](testing.md#issue-28--androids-trash-to-verify-on-a-device)). The 2026-10-25 trash decision above is superseded.
+- **Hidden at first** (product owner): `systemTrashEnabled = false` hid the setting until the device checks passed; it is `true` since 2026-12-13, see [below](#default-trash-destination-android); swipe Undo ignores a second tap while an Android prompt is open (only then since issue #41); a partly declined Undo of more than 1,000 items says "N of M restored".
+- **Not verified**: the thumbnail, video and delete behaviours of trashed items are open ([testing.md](testing.md#issue-28--androids-trash-to-verify-on-a-device)). The 2026-10-25 trash decision above is superseded.
+
+## Default trash destination: Android
+
+Refs [issue #28](https://github.com/Bichoumac/Clean-Gallery/issues/28), [ADR 0037](decisions/0037-use-the-system-trash.md) amendment of 2026-12-13. Branch `feat/default-android-trash`.
+
+- **Done**: the default trash destination is Android's trash (`AppSettings`, and a database without `trash_destination`); a stored choice is kept. The owner confirmed the Samsung and Xiaomi device checks on 2026-12-13, so `systemTrashEnabled` is `true` and *Settings → Trash → Move deleted items to* is shown. `trashDestinationInUseProvider` still returns the app trash if the flag is `false`.
+- **Tests**: `pumpTestApp` sets the app trash explicitly for the tests written for it; new tests for a fresh install (Android's with the flag on, the app trash with the flag off) and a kept stored choice in `system_trash_test.dart`; the flag test asserts `true`; the Settings test asserts the row is shown. Docs and the privacy policy updated.
+- **Not verified**: per-step results of the device checks (the owner confirmed them without details).
 
 ## Issue #41: follow-ups of the viewer strip and the trash
 

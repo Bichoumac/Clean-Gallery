@@ -1,6 +1,5 @@
 import 'package:clean_gallery/core/database/settings_repository.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
-import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/platform/permission_service.dart';
@@ -261,26 +260,18 @@ void main() {
     );
   });
 
-  testApp('with the flag off, Settings has no "Move deleted items to" row', (
-    tester,
-  ) async {
+  testApp('Settings shows the "Move deleted items to" row', (tester) async {
     await pumpTestApp(tester);
     await openSettings(tester);
     expect(find.text('Trash'), findsOneWidget);
     expect(find.text('Keep deleted items for'), findsOneWidget);
-    expect(find.text('Move deleted items to'), findsNothing);
+    expect(find.text('Move deleted items to'), findsOneWidget);
   });
 
-  testApp('with the flag on, Settings offers the choice and saves it', (
-    tester,
-  ) async {
+  testApp('Settings offers the choice and saves it', (tester) async {
     final db = inMemoryDatabase();
     addTearDown(db.close);
-    await pumpTestApp(
-      tester,
-      database: db,
-      overrides: [systemTrashFlagProvider.overrideWithValue(true)],
-    );
+    await pumpTestApp(tester, database: db);
     await openSettings(tester);
     expect(find.text('Move deleted items to'), findsOneWidget);
     await tester.ensureVisible(find.text('Android'));

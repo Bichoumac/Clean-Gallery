@@ -32,7 +32,11 @@ void main() {
     ],
   );
 
-  ProviderContainer open({AppSettings settings = const AppSettings()}) {
+  ProviderContainer open({
+    AppSettings settings = const AppSettings(
+      trashDestination: TrashDestination.app,
+    ),
+  }) {
     final created = ProviderContainer(
       overrides: [
         initialAppSettingsProvider.overrideWithValue(settings),
@@ -185,7 +189,7 @@ void main() {
   });
 
   group("Android's trash", () {
-    const system = AppSettings(trashDestination: TrashDestination.system);
+    const system = AppSettings();
 
     Future<List<SwipeDecisionRow>> history() =>
         container.read(swipeRepositoryProvider).decisions(all.key);

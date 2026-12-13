@@ -65,7 +65,7 @@ Full details and diagrams: [docs/architecture.md](docs/architecture.md).
 ## Non-negotiable rules
 
 1. Never use `MANAGE_EXTERNAL_STORAGE`. A test enforces it.
-2. Every delete in the app goes through a trash first (the app's or Android's, as set by the user in Settings; `MediaActions.trash`); only a trash empties for good (`MediaActions.deleteForever`). The default is the app trash ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)).
+2. Every delete in the app goes through a trash first (the app's or Android's, as set by the user in Settings; `MediaActions.trash`); only a trash empties for good (`MediaActions.deleteForever`). The default is Android's trash ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)).
 3. No ads, purchase, analytics or tracking SDK (product owner, 2026-11-08, [ADR 0032](docs/decisions/0032-open-source-without-ads.md); a test enforces it).
 4. No media data or metadata is ever sent anywhere.
 5. Platform code lives only behind interfaces in `lib/platform/`. Features never import `platform/android/` (a test enforces it).

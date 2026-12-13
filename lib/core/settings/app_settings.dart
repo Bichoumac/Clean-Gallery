@@ -32,7 +32,7 @@ enum LanguagePreference {
 
 /// Where deleted items go, chosen in Settings ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)).
 enum TrashDestination {
-  /// Clean Gallery's own trash (the default): items are hidden in the app
+  /// Clean Gallery's own trash: items are hidden in the app
   /// and kept for the retention set in Settings.
   app,
 
@@ -44,11 +44,11 @@ enum TrashDestination {
 
 /// Whether Android's trash can be chosen at all (issue #28, ADR 0037).
 ///
-/// `false` hides the "Move deleted items to" setting and keeps every
-/// delete in Clean Gallery's trash. The code stays in place and is tested
-/// (tests turn the flag on through `systemTrashFlagProvider`). Turn it on
-/// once the Samsung and Xiaomi device checks of `docs/testing.md` pass.
-const systemTrashEnabled = false;
+/// `true` since 2026-12-13, once the owner confirmed the Samsung and Xiaomi
+/// device checks: the "Move deleted items to" setting is shown and a fresh
+/// install sends deletes to Android's trash. `false` would hide the setting
+/// and keep every delete in Clean Gallery's trash, whatever is stored.
+const systemTrashEnabled = true;
 
 /// How often memories are offered, in Settings.
 enum MemoriesFrequency {
@@ -73,8 +73,9 @@ abstract class AppSettings with _$AppSettings {
     @Default(30) int trashRetentionDays,
 
     /// Where "Move to trash" sends items. The retention above applies only
-    /// to [TrashDestination.app].
-    @Default(TrashDestination.app) TrashDestination trashDestination,
+    /// to [TrashDestination.app]. The default is Android's trash (ADR 0037,
+    /// amendment of 2026-12-13); a stored choice is kept.
+    @Default(TrashDestination.system) TrashDestination trashDestination,
 
     /// Whether sharing removes GPS location by default.
     @Default(true) bool removeGpsOnShare,

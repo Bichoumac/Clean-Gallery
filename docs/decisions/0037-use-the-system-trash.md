@@ -4,9 +4,9 @@ Whether deleted photos should go to Android's own trash (the one other galleries
 
 Last updated: 2026-12-13 — Issue #28
 
-- **Status**: Accepted by the product owner on 2026-12-13 (decision below: user setting, app trash by default). The code is merged (PR #40) with the setting **hidden** behind the constant `systemTrashEnabled` (`false`, in `lib/core/settings/app_settings.dart`): it is switched on only after the device checks on Samsung and Xiaomi pass ([testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device)).
+- **Status**: Accepted by the product owner on 2026-12-13 (decision below: user setting; the default was changed to Android's trash by the [amendment of 2026-12-13](#amendment-2026-12-13-the-default-is-androids-trash)). The code was merged (PR #40) with the setting hidden behind the constant `systemTrashEnabled` (in `lib/core/settings/app_settings.dart`); the flag is now `true`, the device checks having been confirmed by the owner on 2026-12-13 (see the amendment).
 - **Date**: 2026-12-13
-- **Implemented in PR #40** (issue #28). The Samsung and Xiaomi device checks are still open, see [testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device).
+- **Implemented in PR #40** (issue #28). The Samsung and Xiaomi device checks are listed in [testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device) and were confirmed by the owner on 2026-12-13.
 
 ## Context
 
@@ -41,9 +41,9 @@ Another trash API exists, `MediaStore.trashFile`, but it needs `MANAGE_EXTERNAL_
 
 ## Decision
 
-Decision: **let the user choose where deleted items go, with the app trash staying the default.**
+Decision: **let the user choose where deleted items go** (the default was the app trash; it is now Android's trash, see the amendment).
 
-- A setting in Settings, *Trash*, with two values: **Clean Gallery's trash** (today's behaviour, the default) and **Android's trash** (`createTrashRequest`).
+- A setting in Settings, *Trash*, with two values: **Clean Gallery's trash** (today's behaviour) and **Android's trash** (`createTrashRequest`, the default since the amendment of 2026-12-13).
 - With *Android's trash*, `MediaActions.trash` calls a new native method (`trashMedia`, built like `deleteMedia`) that runs `createTrashRequest(..., true)`. The item gets no `trash_entries` row; the system holds it.
 - The Trash screen then also lists the items that are trashed in the system, read with `QUERY_ARG_MATCH_TRASHED = MATCH_ONLY` (restore: `createTrashRequest(..., false)`; delete for good: `createDeleteRequest`), next to the app trash entries that already exist. Retention days shown come from `DATE_EXPIRES`.
 - The settings screen says what each choice costs (a confirmation per trash without Media management; retention decided by Android, typically 30 days; Clean Gallery cannot purge or change it) and offers the Media management shortcut that already exists.
@@ -83,3 +83,13 @@ The issue asks whether it is a runtime detection or a user setting.
 - The default stays the app trash, so that rule 2's guarantees (one tap, undo without a prompt, retention in Settings) hold until the user chooses otherwise.
 
 A later refinement is possible without a new ADR if the product owner wants it: default the setting to Android's trash when Media management is already granted.
+
+## Amendment 2026-12-13: the default is Android's trash
+
+The product owner changed the default on 2026-12-13. The status stays Accepted.
+
+- **The default trash destination is Android's trash.** `AppSettings.trashDestination` defaults to `system`, and a database without a stored `trash_destination` reads as `system`. A user who already chose a value keeps it: only the default changes.
+- **What this amendment rewrites in the text above**: only the lines that contradicted it, in the status line, the *Decision* section ("app trash staying the default", the two-value list) and the *Implemented in* line. The context, the alternatives, the consequences and the open question (whose recommendation to keep the app trash as the default is superseded by this amendment) are left as written.
+- **The flag is now `true`.** The setting was first kept hidden behind `systemTrashEnabled` until the Samsung and Xiaomi device checks passed. The owner confirmed the device checks on 2026-12-13, so `systemTrashEnabled` is `true`: the setting *Move deleted items to* is shown and a fresh install sends deletes to Android's trash. With the flag `false`, `trashDestinationInUseProvider` would still return the app trash whatever is stored; that behaviour and its test stay.
+- **Rule 2 of AGENTS.md** says the default is Android's trash.
+- **Cost accepted with the default**: a confirmation per trash (none with Media management on Android 12 and later) and a retention Android decides, typically 30 days; the text of Settings and `PRIVACY.md` say so.
