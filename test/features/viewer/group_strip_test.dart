@@ -55,6 +55,43 @@ void main() {
     expect(find.bySemanticsLabel('Best'), findsOneWidget);
   });
 
+  final thumbsRow = find.descendant(
+    of: find.byType(GroupStrip),
+    matching: find.byType(ListView),
+  );
+
+  testApp('a tall screen shows the thumbnails row, in portrait and in '
+      'landscape at 500 dp', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    expect(thumbsRow, findsOneWidget);
+    expect(find.bySemanticsLabel('Best'), findsOneWidget);
+
+    // Landscape, 800x500 dp: the first height that keeps the thumbnails.
+    tester.view.physicalSize = const Size(2400, 1500);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(thumbsRow, findsOneWidget);
+  });
+
+  testApp('a short screen (800x360) shows the title, Trash and Keep without '
+      'the thumbnails; swiping still moves through the grid', (tester) async {
+    await pumpTestApp(tester, media: source());
+    // After pumpTestApp, which sets a portrait view.
+    tester.view.physicalSize = const Size(2400, 1080);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(thumbsRow, findsNothing);
+    expect(find.text('2 duplicates · tap to compare'), findsOneWidget);
+    expect(find.text('Trash').hitTestable(), findsOneWidget);
+    expect(find.text('Keep').hitTestable(), findsOneWidget);
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_2.jpg');
+  });
+
   testApp('a photo outside any group has no strip', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 1);
@@ -260,13 +297,14 @@ void main() {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 0);
     await tapPhoto(tester);
-    // Turn to 800 × 360 dp: the strip and the bar take most of the height.
+    // Turn to 800 × 360 dp: the strip (without its thumbnails, issue #30)
+    // and the bar take the lower half.
     tester.view
       ..physicalSize = const Size(2400, 1080)
       ..devicePixelRatio = 3;
     await tester.pumpAndSettle();
     final strip = tester.getRect(find.byType(GroupStrip));
-    expect(strip.top, lessThan(120));
+    expect(strip.top, greaterThan(150));
     expect(actionButtons.hitTestable(), findsNothing);
     await tapAtPoint(tester, Offset(strip.center.dx, strip.top + 4));
     expect(actionButtons.hitTestable(), findsWidgets);
