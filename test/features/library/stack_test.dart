@@ -9,7 +9,10 @@ import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 
 void main() {
-  final now = DateTime.now();
+  // A fixed hour of the day: photos "hours before now" would cross
+  // midnight when the tests run in the first hours of the day.
+  final today = DateTime.now();
+  final now = DateTime(today.year, today.month, today.day, 12);
 
   // Photos 1 and 4 are on their own; 2 and 3, identical copies taken one
   // after the other, stack (2, a favorite, is the best).

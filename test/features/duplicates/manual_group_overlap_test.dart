@@ -16,7 +16,10 @@ import '../../helpers/pump_app.dart';
 /// Manual groups that overlap other groups (issue #24 review): what
 /// "Clean all groups" trashes, what the shared lists keep, merge ticks.
 void main() {
-  final now = DateTime.now();
+  // A fixed hour of the day: photos "hours before now" would cross
+  // midnight when the tests run in the first hours of the day.
+  final today = DateTime.now();
+  final now = DateTime(today.year, today.month, today.day, 12);
 
   // 1 (a favorite, the best) and 2 are identical copies; 3 and 4 are on
   // their own.

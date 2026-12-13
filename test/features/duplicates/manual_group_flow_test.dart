@@ -6,6 +6,7 @@ import 'package:clean_gallery/core/media/duplicates_tile.dart';
 import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/duplicates/duplicates_screen.dart';
@@ -19,7 +20,10 @@ import '../../helpers/pump_app.dart';
 
 /// Groups built by hand (issue #24), through the interface.
 void main() {
-  final now = DateTime.now();
+  // A fixed hour of the day: photos "hours before now" would cross
+  // midnight when the tests run in the first hours of the day.
+  final today = DateTime.now();
+  final now = DateTime(today.year, today.month, today.day, 12);
 
   // Four different photos, no duplicates: only manual groups can show.
   FakeMediaSource source() => FakeMediaSource(
@@ -592,6 +596,24 @@ void main() {
   MediaItem inStrip(WidgetTester tester, String id) =>
       strip(tester)!.group.items.firstWhere((i) => i.id == id);
 
+  /// The app with an index whose reads can be held.
+  Future<_GatedIndex> pumpGated(WidgetTester tester) async {
+    late _GatedIndex gated;
+    await pumpTestApp(
+      tester,
+      media: source(),
+      overrides: [
+        mediaIndexRepositoryProvider.overrideWith(
+          (ref) => gated = _GatedIndex(
+            ref.watch(appDatabaseProvider),
+            screen: ref.watch(screenSizeProvider),
+          ),
+        ),
+      ],
+    );
+    return gated;
+  }
+
   testApp('a swipe during a reload is not overwritten by it', (tester) async {
     late _GatedIndex gated;
     await pumpTestApp(
@@ -809,6 +831,121 @@ void main() {
     await tester.pumpAndSettle();
     expect(dimming, findsNothing);
   });
+
+  testApp('the strip does not come back with a deleted group', (tester) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await openFromGrid(tester, 0);
+    expect(strip(tester), isNotNull);
+
+    // The groups are recomputed slowly: the old ones are still around.
+    gated.groupsGate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    await tester.pump();
+    expect(strip(tester), isNull, reason: 'the group is deleted');
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+  });
+
+  testApp('a group of two keeps its strip when another group changes', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    final ids = await createGroups(tester, [
+      ['1', '2'],
+      ['3', '4'],
+    ]);
+    await openFromGrid(tester, 0);
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.trashed, hasLength(1));
+
+    // Another group changes: this strip stays, its trashed photo restorable.
+    final repository = containerOf(tester).read(manualGroupRepositoryProvider);
+    await tester.runAsync(() => repository.add(ids.last, ['1']));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNotNull);
+    expect(strip(tester)!.trashed, hasLength(1));
+    expect(strip(tester)!.onUndo, isNotNull);
+  });
+
+  testApp('a group of two comes back with its marks after a removal and Undo', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await openFromGrid(tester, 0);
+    await tester.tap(find.text('Trash').last); // photo 1
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group')); // photo 2
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'the group is deleted');
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNotNull);
+    expect(strip(tester)!.trashed, {'1'});
+    expect(strip(tester)!.onUndo, isNotNull);
+  });
+
+  testApp('a late reload does not show on a photo reached again', (
+    tester,
+  ) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2', '3'],
+      ['2', '4'],
+    ]);
+    await openFromGrid(tester, 2); // photo 3, strip of the first group
+    gated.gate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    // Photo 4 (the second group), then photo 3 again (in no group now).
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 3 is in no group');
+    gated.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+  });
+
+  testApp('the marks of a group do not undo a photo of another group', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+      ['2', '4'],
+    ]);
+    await openFromGrid(tester, 0);
+    strip(tester)!.onOpen(inStrip(tester, '3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash').last); // photo 3, of the first group
+    await tester.pumpAndSettle();
+    strip(tester)!.onOpen(inStrip(tester, '2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group')); // first group ends
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.group.items.map((i) => i.id).toSet(), {'2', '4'});
+
+    // Trash photo 4 in the second group's strip, then Undo it: photo 3 stays
+    // in the trash.
+    strip(tester)!.onOpen(inStrip(tester, '4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(await containerOf(tester).read(trashedIdsProvider.future), {'3'});
+  });
 }
 
 /// An index whose read of one manual group can be held, to test what a
@@ -821,9 +958,18 @@ final class _GatedIndex extends MediaIndexRepository {
   /// While set, [manualGroup] waits for it.
   Completer<void>? gate;
 
+  /// While set, [duplicateGroups] waits for it.
+  Completer<void>? groupsGate;
+
   @override
-  Future<DuplicateGroup?> manualGroup(int groupId) async {
+  Future<List<DuplicateGroup>> duplicateGroups(MediaSelection selection) async {
+    await groupsGate?.future;
+    return await super.duplicateGroups(selection);
+  }
+
+  @override
+  Future<DuplicateGroup?> manualGroup(int groupId, {int minItems = 2}) async {
     await gate?.future;
-    return await super.manualGroup(groupId);
+    return await super.manualGroup(groupId, minItems: minItems);
   }
 }

@@ -11,6 +11,7 @@ import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/core/theme/app_theme.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
+import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/duplicates/manual_group_actions.dart';
 import 'package:clean_gallery/features/user_albums/user_album_actions.dart';
@@ -270,37 +271,44 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final id = old != null && old.isManual ? old.id : _manualId;
     if (id == null) return;
     final gen = _lookupGen;
-    // Read from the database: the trash state must be the current one.
-    final reloaded = await ref
+    // Read from the database: the trash state must be the current one. One
+    // photo is enough: the ones trashed from this strip are added back.
+    final read = await ref
         .read(mediaIndexRepositoryProvider)
-        .manualGroup(id);
+        .manualGroup(id, minItems: 1);
     // The viewer looked another photo's group up meanwhile: that stands.
     if (!mounted || gen != _lookupGen) return;
-    if (reloaded == null && afterRestore) {
-      // Fewer than two photos are outside the trash, but this visit's
-      // trashed photos can still be restored from the strip.
+    final visible = read?.items ?? const <MediaItem>[];
+    final items = [
+      ...visible,
+      // Trashed from this group in this visit: they stay, dimmed.
+      if (id == _marksGroup)
+        for (final member in _trashLog)
+          if (_trashed.contains(member.id) &&
+              !visible.any((i) => i.id == member.id))
+            member,
+    ];
+    if (items.length >= 2) {
+      setState(
+        () => _group = DuplicateGroup(
+          id: id,
+          kind: DuplicateKind.manual,
+          items: items,
+        ),
+      );
       return;
     }
+    // Fewer than two photos: after a restore the strip stays as it is.
+    if (afterRestore) return;
+    // The group is gone. The shown photo's group is looked up again, in
+    // groups that are up to date, keeping what was trashed here in case an
+    // Undo brings the group back.
+    await ref.read(libraryGroupsByItemProvider.future);
+    if (!mounted || gen != _lookupGen) return;
     setState(() {
-      if (reloaded == null) {
-        // Gone: the next build looks the shown photo's group up again, but
-        // keeps what was trashed here, in case an Undo brings it back.
-        _group = null;
-        _groupFor = null;
-        _keepMarks = true;
-        return;
-      }
-      _group = reloaded.copyWith(
-        items: [
-          ...reloaded.items,
-          // Trashed from this group in this visit: they stay, dimmed.
-          if (reloaded.id == _marksGroup)
-            for (final member in _trashLog)
-              if (_trashed.contains(member.id) &&
-                  !reloaded.items.any((i) => i.id == member.id))
-                member,
-        ],
-      );
+      _group = null;
+      _groupFor = null;
+      _keepMarks = true;
     });
   }
 

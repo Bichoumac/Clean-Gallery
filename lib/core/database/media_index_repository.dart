@@ -513,15 +513,21 @@ base class MediaIndexRepository {
 
   /// The manual group with [groupId] (the negated id of `manual_groups`, as
   /// in [DuplicateGroup.id]) among all the items, or `null` when it is gone
-  /// or holds fewer than two items outside the trash.
-  Future<DuplicateGroup?> manualGroup(int groupId) async =>
-      (await _manualGroups(MediaSelection.all, only: -groupId)).firstOrNull;
+  /// or holds fewer than [minItems] items outside the trash. The viewer asks
+  /// for one item, to keep a strip whose other photos it trashed itself.
+  Future<DuplicateGroup?> manualGroup(int groupId, {int minItems = 2}) async =>
+      (await _manualGroups(
+        MediaSelection.all,
+        only: -groupId,
+        minItems: minItems,
+      )).firstOrNull;
 
   /// The manual groups among the items of [selection], see
   /// [duplicateGroups]; only the one with the id [only] when given.
   Future<List<DuplicateGroup>> _manualGroups(
     MediaSelection selection, {
     int? only,
+    int minItems = 2,
   }) async {
     final assets = _db.assets;
     final members = _db.manualGroupItems;
@@ -548,7 +554,7 @@ base class MediaIndexRepository {
     }
     return [
       for (final MapEntry(key: id, value: members) in items.entries)
-        if (members.length > 1)
+        if (members.length >= minItems)
           DuplicateGroup(id: -id, kind: DuplicateKind.manual, items: members),
     ];
   }
