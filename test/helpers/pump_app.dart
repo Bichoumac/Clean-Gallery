@@ -27,7 +27,7 @@ Future<void> pumpTestApp(
   FakeReminderService? reminders,
   FakeReleaseChecker? releases,
   DateTime Function()? clock,
-  AppSettings settings = const AppSettings(),
+  AppSettings? settings,
   AppDatabase? database,
   List<Override> overrides = const [],
 }) async {
@@ -63,7 +63,11 @@ Future<void> pumpTestApp(
         initialOnboardingCompletedProvider.overrideWithValue(
           onboardingCompleted,
         ),
-        initialAppSettingsProvider.overrideWithValue(settings),
+        // Most tests were written for the app trash: it is set here
+        // explicitly. Pass `settings` (with the destination) to test Android's.
+        initialAppSettingsProvider.overrideWithValue(
+          settings ?? const AppSettings(trashDestination: TrashDestination.app),
+        ),
         // The fake clock cannot wait for an isolate.
         analysisRunnerProvider.overrideWithValue(
           <R>(work) async => await work(),

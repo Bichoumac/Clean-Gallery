@@ -14,7 +14,7 @@
 <li>Tri par glissement : à gauche vers la corbeille, à droite pour garder, avec annulation</li>
 <li>Listes des photos floues, des vieilles captures d'écran et des grosses vidéos</li>
 <li>Tableau de bord du stockage qui montre ce que vous pouvez libérer</li>
-<li>Tout passe d'abord par la corbeille de l'appli, gardée le nombre de jours que vous choisissez</li>
+<li>Les éléments supprimés vont dans la corbeille choisie dans les réglages : celle d'Android pour une nouvelle installation, celle de Clean Gallery pour une installation mise à jour (votre choix est conservé) ; la durée de conservation dépend de cette corbeille</li>
 </ul>
 
 <p><b>Créer</b></p>

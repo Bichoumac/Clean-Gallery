@@ -2,7 +2,7 @@
 
 Lists of items worth cleaning, opened from the Stats tab: **old screenshots**, **large videos** and **blurry photos**. Each is a timeline with selection and batch move to the trash.
 
-Last updated: 2026-10-27 — Milestone M5
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
@@ -16,7 +16,7 @@ The brief's "Clean" tab lists categories whose items can usually go: screenshots
    - *Large videos* — *100 MB or more, largest first* — *5 items · 2.1 GB*, largest first.
    - *Blurry photos* — *Out of focus or too dark, as the analysis measured them*, newest first; fills in as the analysis goes.
 3. Tap an item to open the viewer; long-press to select, drag to extend the selection.
-4. **Select all** (selection bar), then **Move to trash**: the items go to the app trash with an *Undo* snackbar, and the list and the Stats values shrink.
+4. **Select all** (selection bar), then **Move to trash**: the items go to the trash chosen in Settings (Android's by default) with an *Undo* snackbar, and the list and the Stats values shrink.
 5. The thresholds are set in **Settings → Cleanup**: screenshots count as old after **7 d / 30 d / 90 d / 1 yr** (30 days by default), videos count as large from **50 / 100 / 250 / 500 MB** (100 MB by default).
 
 ```mermaid
@@ -25,7 +25,7 @@ flowchart TD
     S --> L[Large videos] --> T
     S --> B[Blurry photos] --> T
     T --> V[Viewer]
-    T --> R[App trash, Undo]
+    T --> R[Chosen trash, Undo]
 ```
 
 ## Rules

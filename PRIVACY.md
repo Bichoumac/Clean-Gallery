@@ -2,7 +2,7 @@
 
 The privacy policy of the app, in French and English. The published copy must match this file: change both together, with the date.
 
-Last updated: 2026-12-13 — Issue #27
+Last updated: 2026-12-13 — Issue #28
 
 ## FR — Politique de confidentialité de Clean Gallery
 
@@ -46,7 +46,7 @@ Une photo ou une vidéo ne quitte votre téléphone que si vous la partagez vous
 
 ### Conservation et suppression
 
-Les données enregistrées sur votre téléphone y restent jusqu'à ce que vous les effaciez. Vider les données de l'application ou la désinstaller les supprime, sans toucher à vos photos. Les éléments placés dans la corbeille de Clean Gallery sont conservés le temps choisi dans les réglages ; ceux placés dans la corbeille d'Android (si vous choisissez cette option) sont conservés le temps que fixe Android, en général 30 jours. Les données reçues par OpenStreetMap et par GitHub sont conservées selon leurs propres règles.
+Les données enregistrées sur votre téléphone y restent jusqu'à ce que vous les effaciez. Vider les données de l'application ou la désinstaller les supprime, sans toucher à vos photos. Les éléments placés dans la corbeille de Clean Gallery sont conservés le temps choisi dans les réglages ; pour une nouvelle installation, les éléments supprimés vont par défaut dans la corbeille d'Android et y sont conservés le temps que fixe Android, en général 30 jours ; pour une installation mise à jour depuis une version antérieure, la corbeille de Clean Gallery reste la valeur par défaut tant que vous ne la changez pas dans les réglages. Les données reçues par OpenStreetMap et par GitHub sont conservées selon leurs propres règles.
 
 ### Vos droits
 
@@ -98,7 +98,7 @@ A photo or video leaves your phone only if you share it yourself, to the app you
 
 ### Retention and deletion
 
-Data stored on your phone stays there until you erase it. Clearing the app's data or uninstalling it removes that data, without touching your photos. Items in Clean Gallery's trash are kept for the time chosen in Settings; items in Android's trash (if you choose that option) are kept for the period Android sets, typically 30 days. Data received by OpenStreetMap and GitHub is kept under their own rules.
+Data stored on your phone stays there until you erase it. Clearing the app's data or uninstalling it removes that data, without touching your photos. Items in Clean Gallery's trash are kept for the time chosen in Settings; for a new install, deleted items go to Android's trash by default and are kept there for the period Android sets, typically 30 days; for an install updated from an earlier version, Clean Gallery's trash stays the default unless you change it in Settings. Data received by OpenStreetMap and GitHub is kept under their own rules.
 
 ### Your rights
 

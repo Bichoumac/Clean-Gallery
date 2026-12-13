@@ -22,8 +22,8 @@ import '../../helpers/pump_app.dart';
 /// Android's trash as a choice in Settings (issue #28, ADR 0037).
 void main() {
   final now = DateTime.now();
-  const system = AppSettings(trashDestination: TrashDestination.system);
-  // Android's trash is behind a flag, off in the app until the device checks.
+  const system = AppSettings();
+  // The flag is on in the app; tests that run the app trash set it explicitly.
   final enabled = [systemTrashFlagProvider.overrideWithValue(true)];
 
   FakeMediaSource source() => FakeMediaSource(
@@ -81,7 +81,7 @@ void main() {
     expect(find.byType(TrashScreen), findsOneWidget);
   }
 
-  testApp('the default setting keeps the app trash and never asks Android', (
+  testApp('with the app trash chosen, a trash never asks Android', (
     tester,
   ) async {
     final db = inMemoryDatabase();
@@ -502,9 +502,14 @@ void main() {
   ) async {
     final media = source();
     final bridge = androidBridge(media);
-    // The flag is not overridden: the setting says Android, the app trash
-    // is used.
-    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    // The setting says Android, the flag is off: the app trash is used.
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      settings: system,
+      overrides: [systemTrashFlagProvider.overrideWithValue(false)],
+    );
     await tester.tap(find.byType(MediaThumbnail).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Move to trash'));
@@ -615,6 +620,52 @@ void main() {
     expect(SettingKeys.trashDestination, 'trash_destination');
     final saved = await SettingsRepository(db).loadAppSettings();
     expect(saved.trashDestination, TrashDestination.system);
+  });
+
+  testApp("a fresh install uses Android's trash when the flag is on", (
+    tester,
+  ) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    // No stored value: the settings come from the database defaults.
+    final fresh = await SettingsRepository(db).loadAppSettings();
+    expect(fresh.trashDestination, TrashDestination.system);
+    await pumpTestApp(tester, database: db, settings: fresh);
+    expect(
+      containerOf(tester).read(trashDestinationInUseProvider),
+      TrashDestination.system,
+    );
+  });
+
+  testApp('a fresh install still uses the app trash when the flag is off', (
+    tester,
+  ) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    final fresh = await SettingsRepository(db).loadAppSettings();
+    await pumpTestApp(
+      tester,
+      database: db,
+      settings: fresh,
+      overrides: [systemTrashFlagProvider.overrideWithValue(false)],
+    );
+    expect(
+      containerOf(tester).read(trashDestinationInUseProvider),
+      TrashDestination.app,
+    );
+  });
+
+  testApp('a stored choice of the app trash is kept', (tester) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    await SettingsRepository(db).write(SettingKeys.trashDestination, 'app');
+    final saved = await SettingsRepository(db).loadAppSettings();
+    expect(saved.trashDestination, TrashDestination.app);
+    await pumpTestApp(tester, database: db, settings: saved);
+    expect(
+      containerOf(tester).read(trashDestinationInUseProvider),
+      TrashDestination.app,
+    );
   });
 
   testApp('a viewer opened from the Trash restores an Android item', (

@@ -67,7 +67,7 @@ final class MediaActions {
   /// Moves [items] to the trash chosen in Settings and returns the token of
   /// what was moved, for [undoTrash].
   ///
-  /// The app trash (the default) records them for the retention set in
+  /// The app trash records them for the retention set in
   /// Settings and takes all of them. Android's trash asks the system, one
   /// request per [systemRequestChunk] items, and takes out of the library
   /// only what the user accepted: a declined or failed request stops the

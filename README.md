@@ -1,6 +1,6 @@
 # Clean Gallery
 
-A photo and video gallery for Android, built with Flutter, with cleanup tools: a virtual folder of likely duplicates, a swipe-to-sort mode and a trash with a configurable retention period. **Your photos never leave your device.**
+A photo and video gallery for Android, built with Flutter, with cleanup tools: a virtual folder of likely duplicates, a swipe-to-sort mode and a trash, either Android's or Clean Gallery's as chosen in Settings. **Your photos never leave your device.**
 
 Last updated: 2026-11-08 — Open source
 

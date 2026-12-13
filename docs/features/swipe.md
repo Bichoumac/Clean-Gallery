@@ -2,7 +2,7 @@
 
 Sort photos one at a time: swipe left to move a photo to the trash, right to keep it. Opened from the Stats tab.
 
-Last updated: 2026-12-13 — Issue #41
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
@@ -18,8 +18,8 @@ The brief's swipe mode: "full-screen cards, one at a time, from a chosen source 
 
    A source with a session in progress reads "*42 sorted · resume*".
 3. The **session** opens full screen, above the tabs: the source's name, **Undo** (always visible, greyed out until a first decision), the progress bar and "*42 / 300*", then the current card over the next one.
-4. **Swipe left** (or the red bin button): the item goes to the app trash. **Swipe right** (or the check button): it is kept. The **heart** button keeps it and marks it as a favorite (the system asks to confirm). While dragging, a *TRASH* or *KEEP* stamp shows and the card tilts; released before 30 % of the width (and without a flick), it springs back.
-5. **Undo** brings the last card back, flying in from the side it left: a trashed item is restored, a new favorite is unmarked. It works as many times as there are decisions, also on the summary and after leaving and coming back.
+4. **Swipe left** (or the red bin button): the item goes to the trash chosen in Settings (Android's by default). **Swipe right** (or the check button): it is kept. The **heart** button keeps it and marks it as a favorite (the system asks to confirm). While dragging, a *TRASH* or *KEEP* stamp shows and the card tilts; released before 30 % of the width (and without a flick), it springs back.
+5. **Undo** brings the last card back, flying in from the side it left: a trashed item is restored, a new favorite is unmarked. It works as many times as there are decisions, also on the summary. After leaving and coming back it still works with Clean Gallery's trash; **not for Android's trash**: the item leaves the index, and its history row goes with it ([trash.md](trash.md#two-trashes)), so only the decisions made since the screen opened can be undone.
 6. **Close** (×) at any time: the next visit to the same source resumes at the first card not sorted.
 7. The **summary** at the end: "All sorted!", how many were moved to the trash (with the space freed), kept, and kept as favorites; **Done**, **Open the trash**, **Start over**.
 
@@ -27,7 +27,7 @@ The brief's swipe mode: "full-screen cards, one at a time, from a chosen source 
 flowchart TD
     S[Stats tab] --> M[Sort mode: sources]
     M --> W[Session: cards]
-    W -- left / bin --> T[App trash]
+    W -- left / bin --> T[Chosen trash]
     W -- right / check --> K[Kept]
     W -- heart --> F[Kept, favorite]
     W -- Undo --> W

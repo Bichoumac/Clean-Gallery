@@ -2,7 +2,7 @@
 
 The Stats tab: the storage dashboard. How much space the photos and videos take, how much cleaning could free, and that space by category.
 
-Last updated: 2026-11-05 — Milestone M11
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
@@ -16,7 +16,7 @@ Show at a glance whether cleaning is worth it, and lead to the tool that does it
    - **Identical copies**: extra copies of the same file → opens the duplicates screen for the whole library, on the *Identical copies* chip.
    - **Bursts**: burst shots other than the best → the same screen, on *Bursts*.
    - **Similar photos**: photos suggested for the trash among look-alikes → the same screen, on *Similar photos*.
-   - **In the trash**: freed when the trash is emptied → the Trash page (Albums tab).
+   - **In the trash**: Clean Gallery's trash only (Android's trash is not counted); freed when it is emptied → the Trash page (Albums tab).
 4. The **Sort mode** card opens the swipe mode ([swipe.md](swipe.md)).
 5. The last card lists **Old screenshots**, **Large videos** and **Blurry photos** with their count and size, each opening its cleanup list ([cleanup.md](cleanup.md)).
 
@@ -40,7 +40,7 @@ flowchart TD
 | Old screenshots | Screenshots older than the age set in Settings, leaving out items already counted above. |
 | Large videos | Videos from the size set in Settings, leaving out items already counted above. |
 | Blurry photos | Blurry or very dark photos, leaving out items already counted above. |
-| In the trash | Every trashed item. |
+| In the trash | Every item in Clean Gallery's trash. Items in Android's trash are not counted (they leave the index). |
 | Space you could free | Every category above + trash. |
 
 Each item counts once. The gauge shows that sum against the used space, as eight petals; with a large trash it can be full, since trashed items are no longer part of the used space but still take room.

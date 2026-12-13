@@ -35,7 +35,7 @@ void main() {
       tester,
       media: media,
       bridge: bridge,
-      settings: const AppSettings(trashDestination: TrashDestination.system),
+      settings: const AppSettings(),
       overrides: [systemTrashFlagProvider.overrideWithValue(true)],
     );
     await tester.tap(find.byType(MediaThumbnail).first);

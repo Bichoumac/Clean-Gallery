@@ -134,9 +134,27 @@ final class SettingsRepository {
   }
 
   /// All user settings, with defaults for unset or invalid values.
+  ///
+  /// The first time, when `trash_destination` is not stored, it is decided
+  /// and stored once (ADR 0037, amendment of 2026-12-13): a database that
+  /// already holds data of an earlier version (any settings row, such as
+  /// `onboarding_completed`, or any media index row) keeps Clean Gallery's
+  /// trash; a new install, with nothing in it, gets Android's trash. A
+  /// stored value is always kept.
   Future<AppSettings> loadAppSettings() async {
     final rows = await _db.select(_db.settings).get();
     final values = {for (final row in rows) row.key: row.value};
+    if (!values.containsKey(SettingKeys.trashDestination)) {
+      final hasAssets = await (_db.select(
+        _db.assets,
+      )..limit(1)).get().then((r) => r.isNotEmpty);
+      final existing = rows.isNotEmpty || hasAssets;
+      final chosen = existing
+          ? TrashDestination.app
+          : const AppSettings().trashDestination;
+      await write(SettingKeys.trashDestination, chosen.name);
+      values[SettingKeys.trashDestination] = chosen.name;
+    }
     const defaults = AppSettings();
 
     int intIn(String key, int fallback, int min, int max) {

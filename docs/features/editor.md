@@ -2,7 +2,7 @@
 
 Editing a photo and saving the result as a new photo: crop, straighten, rotate, flip; filters; enhance, color adjustments, vignette; pencil, blur, pixelate; texts.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
@@ -23,7 +23,7 @@ The brief's "Editing and filters". Built in M6 part 2 (2026-10-28), then extende
 5. **Draw** (fourth icon): brush **Pen** (any color, see *Colors* below), **Blur** or **Pixels** (to hide a face or a plate); three widths each (areas are wider); **Undo** removes the last line. Lines turn, mirror and crop with the photo; color adjustments do not change pen lines, but blurred and pixelated areas keep them.
 6. **Text** (fifth icon): **Add text** asks for the words (several lines allowed) and places them at the center. Tap a text to select it (accent frame), drag it to move it, double-tap it to change its words. For the selected text: **Edit text**, four fonts (Modern = Manrope, Classic = serif, Typewriter = monospace, Handwritten = cursive), **Bold**, **Delete**, a size slider, a text color row and a background row (None or a color: a rounded box behind the text).
 7. **Colors** (pen, text, text background; product owner, 2026-11-11): a row that scrolls sideways with 16 swatches, after a rainbow swatch that opens the **precise picker**: a saturation and brightness square, a hue bar, the old and new colors side by side, and the hex code (`#12AB9F`) to type an exact color; *Use* applies it. A color from the picker shows inside the rainbow swatch, framed as selected. With TalkBack, the square and the bar are adjustable (brightness and hue by steps of 10).
-7. **Save** asks how: **Save as a copy** (a new photo next to the original) or **Replace the original** (the new photo, and the original moved to the app trash, from where it can be restored). The editor closes, says so, and the viewer shows the new photo. On failure: *The photo couldn't be saved.*, the editor stays open.
+7. **Save** asks how: **Save as a copy** (a new photo next to the original) or **Replace the original** (the new photo, and the original moved to the trash chosen in Settings (Android's by default), from where it can be restored). The editor closes, says so, and the viewer shows the new photo. On failure: *The photo couldn't be saved.*, the editor stays open.
 8. **✕** or Back with changes asks *Discard your changes?*; without changes it closes at once.
 
 ## How it works
@@ -40,7 +40,7 @@ The brief's "Editing and filters". Built in M6 part 2 (2026-10-28), then extende
 
 - **Preview**: the viewer's screen-sized preview, decoded once into an `EditSource`, painted by `paintEdit` in a `CustomPainter`. A slider only repaints. The first version stacked widgets (`RotatedBox`, `ColorFiltered`…): sliders were slow to start and to follow on the phone (product owner, 2026-10-28).
 - **Sliders** are `SteadySlider` ([steady_slider.dart](../../lib/core/widgets/steady_slider.dart)), like every slider of the app. Until issue #19 (2026-11-11), a slider at zero only moved a step: its theme was added once the value left zero, which rebuilt the slider and ended the drag. And a Material slider with `divisions` eases its thumb towards each value, so a fast drag lagged then caught up. The theme is now always there with changing colors, and the slider is continuous, rounding its values itself.
-- **Saving**: the original is decoded at full size (at most 40 MP and 8192 px a side; a 50 MP photo is saved at about 40 MP), `renderEdit` paints the edit with the same `paintEdit` as the preview, and the RGBA pixels go to `PlatformBridge.saveEditedPhoto`. The native side ([PhotoSaver.kt](../../android/app/src/main/kotlin/com/bichoumac/clean_gallery/PhotoSaver.kt)) only encodes JPEG (quality 95), inserts it next to the original with its capture date (`<name>_edited_<time>.jpg`) and copies its EXIF tags (camera, settings, dates, GPS; orientation normal, new size). Then the index syncs and, for *Replace the original*, the original goes to the app trash ([ADR 0023](../decisions/0023-editor-color-matrix-preview.md)).
+- **Saving**: the original is decoded at full size (at most 40 MP and 8192 px a side; a 50 MP photo is saved at about 40 MP), `renderEdit` paints the edit with the same `paintEdit` as the preview, and the RGBA pixels go to `PlatformBridge.saveEditedPhoto`. The native side ([PhotoSaver.kt](../../android/app/src/main/kotlin/com/bichoumac/clean_gallery/PhotoSaver.kt)) only encodes JPEG (quality 95), inserts it next to the original with its capture date (`<name>_edited_<time>.jpg`) and copies its EXIF tags (camera, settings, dates, GPS; orientation normal, new size). Then the index syncs and, for *Replace the original*, the original goes to the trash chosen in Settings, Android's by default ([ADR 0023](../decisions/0023-editor-color-matrix-preview.md)).
 - **Filter thumbnails**: the same `paintEdit` on the preview, small, with the crop, turns and adjustments but without lines and texts.
 - Flutter's decoder applies the EXIF orientation, so the saved photo is upright and its orientation tag is set to normal.
 
