@@ -511,16 +511,31 @@ base class MediaIndexRepository {
     ]..sort((a, b) => b.best.takenAt.compareTo(a.best.takenAt));
   }
 
-  /// The manual group with [groupId] (the negated id of `manual_groups`, as
-  /// in [DuplicateGroup.id]) among all the items, or `null` when it is gone
-  /// or holds fewer than [minItems] items outside the trash. The viewer asks
-  /// for one item, to keep a strip whose other photos it trashed itself.
-  Future<DuplicateGroup?> manualGroup(int groupId, {int minItems = 2}) async =>
-      (await _manualGroups(
-        MediaSelection.all,
-        only: -groupId,
-        minItems: minItems,
-      )).firstOrNull;
+  /// What the database holds of the manual group with [groupId] (the
+  /// negated id of `manual_groups`, as in [DuplicateGroup.id]): the items
+  /// outside the trash, in order, and the ids of every member, trashed ones
+  /// included. `null` when the row is gone (deleted), as opposed to a group
+  /// that exists with few photos outside the trash.
+  Future<({List<MediaItem> visible, Set<String> members})?> manualGroupMembers(
+    int groupId,
+  ) async {
+    final row = await (_db.select(
+      _db.manualGroups,
+    )..where((t) => t.id.equals(-groupId))).getSingleOrNull();
+    if (row == null) return null;
+    final members = await (_db.select(
+      _db.manualGroupItems,
+    )..where((t) => t.groupId.equals(-groupId))).get();
+    final shown = await _manualGroups(
+      MediaSelection.all,
+      only: -groupId,
+      minItems: 1,
+    );
+    return (
+      visible: shown.firstOrNull?.items ?? const <MediaItem>[],
+      members: {for (final m in members) '${m.assetId}'},
+    );
+  }
 
   /// The manual groups among the items of [selection], see
   /// [duplicateGroups]; only the one with the id [only] when given.

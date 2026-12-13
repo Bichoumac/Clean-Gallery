@@ -945,6 +945,57 @@ void main() {
     await tester.tap(find.byTooltip('Undo'));
     await tester.pumpAndSettle();
     expect(await containerOf(tester).read(trashedIdsProvider.future), {'3'});
+    // Nothing of the first group's trash is left to undo in this strip.
+    expect(strip(tester)!.onUndo, isNull);
+  });
+
+  testApp('a deleted group with two photos trashed from it leaves the strip', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3', '4'],
+    ]);
+    await openFromGrid(tester, 0);
+    strip(tester)!.onOpen(inStrip(tester, '4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    strip(tester)!.onOpen(inStrip(tester, '1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    strip(tester)!.onOpen(inStrip(tester, '2'));
+    await tester.pumpAndSettle();
+    // Only photo 3 is left outside the trash: the group row is deleted.
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'the group is deleted');
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNotNull);
+    expect(strip(tester)!.trashed, {'4', '1'});
+    expect(strip(tester)!.onUndo, isNotNull);
+  });
+
+  testApp('a swipe while the groups recompute does not show a deleted group', (
+    tester,
+  ) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await openFromGrid(tester, 0);
+    gated.groupsGate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'the old groups are stale');
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 2 is in no group now');
   });
 }
 
@@ -955,7 +1006,7 @@ final class _GatedIndex extends MediaIndexRepository {
   // ignore: use_super_parameters
   _GatedIndex(AppDatabase db, {super.screen}) : super(db);
 
-  /// While set, [manualGroup] waits for it.
+  /// While set, [manualGroupMembers] waits for it.
   Completer<void>? gate;
 
   /// While set, [duplicateGroups] waits for it.
@@ -968,8 +1019,10 @@ final class _GatedIndex extends MediaIndexRepository {
   }
 
   @override
-  Future<DuplicateGroup?> manualGroup(int groupId, {int minItems = 2}) async {
+  Future<({List<MediaItem> visible, Set<String> members})?> manualGroupMembers(
+    int groupId,
+  ) async {
     await gate?.future;
-    return await super.manualGroup(groupId, minItems: minItems);
+    return await super.manualGroupMembers(groupId);
   }
 }

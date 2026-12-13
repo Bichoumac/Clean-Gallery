@@ -271,39 +271,46 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final id = old != null && old.isManual ? old.id : _manualId;
     if (id == null) return;
     final gen = _lookupGen;
-    // Read from the database: the trash state must be the current one. One
-    // photo is enough: the ones trashed from this strip are added back.
+    // Read from the database: the trash state must be the current one.
     final read = await ref
         .read(mediaIndexRepositoryProvider)
-        .manualGroup(id, minItems: 1);
+        .manualGroupMembers(id);
     // The viewer looked another photo's group up meanwhile: that stands.
     if (!mounted || gen != _lookupGen) return;
-    final visible = read?.items ?? const <MediaItem>[];
-    final items = [
-      ...visible,
-      // Trashed from this group in this visit: they stay, dimmed.
-      if (id == _marksGroup)
-        for (final member in _trashLog)
-          if (_trashed.contains(member.id) &&
-              !visible.any((i) => i.id == member.id))
-            member,
-    ];
-    if (items.length >= 2) {
-      setState(
-        () => _group = DuplicateGroup(
-          id: id,
-          kind: DuplicateKind.manual,
-          items: items,
-        ),
-      );
-      return;
+    if (read != null) {
+      final visible = read.visible;
+      final items = [
+        ...visible,
+        // Trashed from this group in this visit and still members of it:
+        // they stay, dimmed.
+        if (id == _marksGroup)
+          for (final member in _trashLog)
+            if (_trashed.contains(member.id) &&
+                read.members.contains(member.id) &&
+                !visible.any((i) => i.id == member.id))
+              member,
+      ];
+      if (items.length >= 2) {
+        setState(
+          () => _group = DuplicateGroup(
+            id: id,
+            kind: DuplicateKind.manual,
+            items: items,
+          ),
+        );
+        return;
+      }
+      // Fewer than two photos: after a restore the strip stays as it is.
+      if (afterRestore) return;
     }
-    // Fewer than two photos: after a restore the strip stays as it is.
-    if (afterRestore) return;
-    // The group is gone. The shown photo's group is looked up again, in
-    // groups that are up to date, keeping what was trashed here in case an
-    // Undo brings the group back.
-    await ref.read(libraryGroupsByItemProvider.future);
+    // The group is gone (its row is deleted, or nothing is left to show).
+    // The shown photo's group is looked up again, in groups that are up to
+    // date, keeping what was trashed here in case an Undo brings it back.
+    try {
+      await ref.read(libraryGroupsByItemProvider.future);
+    } on Object {
+      // Look up with what there is.
+    }
     if (!mounted || gen != _lookupGen) return;
     setState(() {
       _group = null;
@@ -408,7 +415,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     ref.listen(manualGroupChangesProvider, (_, _) {
       unawaited(_reloadManualGroup());
     });
-    final groups = ref.watch(libraryGroupsByItemProvider).value;
+    // While the groups are recomputed their old value is stale (a group
+    // just deleted would come back): look up when the new ones arrive.
+    final groupsState = ref.watch(libraryGroupsByItemProvider);
+    final groups = groupsState.isLoading ? null : groupsState.value;
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];
       _group = groups[current.id];
@@ -574,6 +584,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                   ) ??
                                   false;
                               _groupFor = inStrip ? items[i].id : null;
+                              // Not the previous photo's group while the new
+                              // one is looked up.
+                              if (!inStrip) _group = null;
                             });
                             unawaited(_precacheNeighbors(items, i));
                           },
