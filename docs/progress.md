@@ -559,7 +559,7 @@ Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), f
 
 ## Issue #28: Android's trash
 
-[Issue #28](https://github.com/Bichoumac/Clean-Gallery/issues/28), [ADR 0037](decisions/0037-use-the-system-trash.md) (accepted 2026-12-13). Branch `feat/issue-28-system-trash`, PR #__PR__. This supersedes the decision of 2026-10-25 to keep only the app trash.
+[Issue #28](https://github.com/Bichoumac/Clean-Gallery/issues/28), [ADR 0037](decisions/0037-use-the-system-trash.md) (accepted 2026-12-13). Branch `feat/issue-28-system-trash`, PR #40. This supersedes the decision of 2026-10-25 to keep only the app trash.
 
 - **Done**: a setting *Settings → Trash → Move deleted items to* (Clean Gallery's trash by default, unchanged; or Android's trash). With Android's trash, `MediaActions.trash` calls the new channel method `trashMedia` (`createTrashRequest`), writes no `trash_entries` row and removes the items from the library only after the system accepts; a declined request changes nothing; Undo and Restore call `createTrashRequest(…, false)`. The Trash screen also lists Android's trash (`MATCH_ONLY`, days left from `DATE_EXPIRES`), with restore and delete for good, and a separate *Empty Android's trash*. The retention setting and the purge concern the app trash only. Batches go in requests of 1,000.
 - **Choices the ADR left open**: *Empty trash* leaves Android's trash alone (own button); items trashed by other apps are listed whatever the setting; chunks of 1,000 (delete for good is chunked the same way); a declined chunk stops the batch; items trashed in Android leave the index at once (as a sync would) and come back with a sync after a restore.
