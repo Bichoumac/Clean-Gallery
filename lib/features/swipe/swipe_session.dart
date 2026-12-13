@@ -149,6 +149,19 @@ class SwipeSession extends _$SwipeSession {
   /// Returns `false`, changing nothing, when the item is in Android's trash
   /// and Android declined to take it out.
   Future<bool> undo() async {
+    // A second tap while an Undo runs would ask Android twice.
+    if (_undoing) return true;
+    _undoing = true;
+    try {
+      return await _undo();
+    } finally {
+      _undoing = false;
+    }
+  }
+
+  bool _undoing = false;
+
+  Future<bool> _undo() async {
     final decisions = state.value?.decisions;
     if (decisions == null || decisions.isEmpty) return true;
     final actions = ref.read(mediaActionsProvider);

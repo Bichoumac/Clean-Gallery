@@ -42,6 +42,14 @@ enum TrashDestination {
   system,
 }
 
+/// Whether Android's trash can be chosen at all (issue #28, ADR 0037).
+///
+/// `false` hides the "Move deleted items to" setting and keeps every
+/// delete in Clean Gallery's trash. The code stays in place and is tested
+/// (tests turn the flag on through `systemTrashFlagProvider`). Turn it on
+/// once the Samsung and Xiaomi device checks of `docs/testing.md` pass.
+const systemTrashEnabled = false;
+
 /// How often memories are offered, in Settings.
 enum MemoriesFrequency {
   /// No memory card and no notification.

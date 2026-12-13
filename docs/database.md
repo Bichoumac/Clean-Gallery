@@ -129,7 +129,7 @@ The brief calls this table `trash`. The Dart class is `TrashEntries` (table `tra
 | `asset_id` | INTEGER FK → `assets.id` | Cascade: a deleted item leaves its session |
 | `action` | TEXT | `keep` / `trash` / `favorite` |
 
-Written by `SwipeRepository` since M5: one row per decision, the last row removed on *Undo*, every row of a session removed on *Start over* ([features/swipe.md](features/swipe.md)).
+Written by `SwipeRepository` since M5: one row per decision, the row of the undone card removed on *Undo* (by asset id), every row of a session removed on *Start over* ([features/swipe.md](features/swipe.md)).
 
 ### `user_albums`
 

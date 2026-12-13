@@ -36,6 +36,9 @@ void main() {
     final created = ProviderContainer(
       overrides: [
         initialAppSettingsProvider.overrideWithValue(settings),
+        systemTrashFlagProvider.overrideWithValue(
+          settings.trashDestination == TrashDestination.system,
+        ),
         appDatabaseProvider.overrideWithValue(db),
         mediaSourceProvider.overrideWithValue(media),
         permissionServiceProvider.overrideWithValue(FakePermissionService()),
@@ -192,6 +195,19 @@ void main() {
       expect(state.done, 1);
       expect(state.decided(SwipeAction.keep).single.id, '2');
       expect(state.current!.id, '3');
+    });
+
+    test('a second Undo while one runs sends one request', () async {
+      container = open(settings: system);
+      await session();
+      await notifier().decide(SwipeAction.keep);
+      await notifier().decide(SwipeAction.trash);
+      bridge.trashRequests.clear();
+
+      await Future.wait([notifier().undo(), notifier().undo()]);
+
+      expect(bridge.trashRequests, [('3', false)]);
+      expect((await session()).done, 1);
     });
 
     test('a declined undo changes nothing', () async {

@@ -287,6 +287,8 @@
   "trashedPartialSnack": "{count} éléments sur {total} mis à la corbeille. Les autres n'ont pas bougé.",
   "@trashedPartialSnack": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
   "trashRestoreDeclined": "Rien n'a été restauré.",
+  "restoredPartialSnack": "{count} éléments sur {total} restaurés. Les autres sont toujours dans la corbeille d'Android.",
+  "@restoredPartialSnack": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
   "trashSystemInfo": "Les éléments de la corbeille d'Android y restent le temps que fixe Android, en général 30 jours. Les jours affichés viennent d'Android.",
   "trashEmptySystem": "Vider la corbeille d'Android",
   "purgeTitle": "{count, plural, =1{1 élément a expiré} other{{count} éléments ont expiré}}",

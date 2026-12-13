@@ -139,8 +139,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         if (entry.inSystemTrash) entry,
     ];
     final systemChosen =
-        ref.watch(appSettingsControllerProvider).trashDestination ==
-        TrashDestination.system;
+        ref.watch(trashDestinationInUseProvider) == TrashDestination.system;
     final retention = ref
         .watch(appSettingsControllerProvider)
         .trashRetentionDays;

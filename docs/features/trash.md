@@ -10,6 +10,8 @@ Deleting from the viewer, a selection or (later) cleanup tools never removes a f
 
 ## Two trashes
 
+**The Android option is hidden for now**: the constant `systemTrashEnabled` (`app_settings.dart`) is `false`, so Settings does not show the choice and every delete goes to Clean Gallery's trash, whatever a stored setting says. The code and its tests stay (tests turn the flag on through `systemTrashFlagProvider`); the flag is set to `true` once the Samsung and Xiaomi checks pass.
+
 Settings → Trash → *Move deleted items to* has two values:
 
 | | Clean Gallery (default) | Android |

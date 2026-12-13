@@ -47,7 +47,7 @@ final class MediaActions {
   /// batch, so the result can be shorter than [items] (or empty).
   Future<List<MediaItem>> trash(List<MediaItem> items) async {
     final settings = _ref.read(appSettingsControllerProvider);
-    if (settings.trashDestination == TrashDestination.app) {
+    if (_ref.read(trashDestinationInUseProvider) == TrashDestination.app) {
       await _ref
           .read(trashRepositoryProvider)
           .trash(items, retentionDays: settings.trashRetentionDays);
@@ -79,7 +79,12 @@ final class MediaActions {
   /// Takes the items with [ids] out of the trash they went to in this
   /// session, and brings back what Android's trash held. Returns `false`
   /// when the user declined Android's request.
-  Future<bool> restore(Iterable<String> ids) async {
+  Future<bool> restore(Iterable<String> ids) async =>
+      await undoTrash(ids) == ids.length;
+
+  /// Like [restore], and returns how many items came back: fewer than
+  /// [ids] when a request to Android was declined (the batch stops there).
+  Future<int> undoTrash(Iterable<String> ids) async {
     final system = [for (final id in ids) ?_systemTrashed[id]];
     final app = [
       for (final id in ids)
@@ -88,8 +93,8 @@ final class MediaActions {
     if (app.isNotEmpty) {
       await _ref.read(trashRepositoryProvider).restore(app);
     }
-    if (system.isEmpty) return true;
-    return (await _restoreFromSystem(system)).length == system.length;
+    if (system.isEmpty) return app.length;
+    return app.length + (await _restoreFromSystem(system)).length;
   }
 
   /// Restores trash [entries] of either trash (the Trash screen and the
@@ -266,13 +271,20 @@ Future<void> trashWithUndo(
         action: SnackBarAction(
           label: l10n.actionUndo,
           onPressed: () async {
-            final back = await actions.restore([for (final i in moved) i.id]);
-            if (!back) {
-              // Android declined: the items are still in its trash.
+            final back = await actions.undoTrash([for (final i in moved) i.id]);
+            if (back < moved.length) {
+              // Android declined (some or all): the rest is still in its
+              // trash.
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  SnackBar(content: Text(l10n.trashRestoreDeclined)),
+                  SnackBar(
+                    content: Text(
+                      back == 0
+                          ? l10n.trashRestoreDeclined
+                          : l10n.restoredPartialSnack(back, moved.length),
+                    ),
+                  ),
                 );
             }
           },

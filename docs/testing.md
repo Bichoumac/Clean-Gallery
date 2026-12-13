@@ -155,7 +155,7 @@ To replay onboarding, clear the app data: `adb shell pm clear com.bichoumac.clea
 
 ### Issue #28 — Android's trash, to verify on a device
 
-**OPEN: none of these is verified yet** (the setting should not ship before the Samsung and Xiaomi checks, [ADR 0037](decisions/0037-use-the-system-trash.md)). Set Settings → Trash → *Move deleted items to* → Android first.
+**OPEN: none of these is verified yet** (the setting should not ship before the Samsung and Xiaomi checks, [ADR 0037](decisions/0037-use-the-system-trash.md)). The setting is **hidden** until these pass: build with `systemTrashEnabled = true` in `lib/core/settings/app_settings.dart` for the checks, and set it to `true` in the repository once they pass. Then Settings → Trash → *Move deleted items to* → Android.
 
 | # | Step | Android | Expected |
 | --- | --- | --- | --- |
@@ -170,6 +170,8 @@ To replay onboarding, clear the app data: `adb shell pm clear com.bichoumac.clea
 | 9 | *Restore*, then *Delete for good* on another | any | Restore: prompt, back in the library. Delete for good: whether `createDeleteRequest` accepts an item already in Android's trash. |
 | 10 | *Empty Android's trash* | any | Confirmation, then prompt(s); only Android's items go. *Empty trash* leaves them. |
 | 11 | Trash 1,500 photos from a selection | 16 | Two prompts of 1,000 and 500 items; no crash. |
+| 13 | Trash from the swipe screen, then *Undo* (twice quickly), then decline the prompt once | any | Undo asks Android to take it out (a second prompt), the double tap sends one request; when declined, the card does not come back and "Nothing was restored." shows. |
+| 14 | Undo a trash of more than 1,000 photos and decline the second prompt | 16 | "N of M items restored." |
 | 12 | Build the debug APK | any | The Kotlin changes (`trashMedia`, `systemTrash`) compile: `flutter build apk --debug` succeeds (checked in the fix commit); their behaviour is still to check on a device. |
 
 ### Issue #19 and blurry thumbnails — to verify on a device

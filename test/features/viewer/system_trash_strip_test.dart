@@ -1,4 +1,5 @@
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
+import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,7 @@ void main() {
       media: media,
       bridge: bridge,
       settings: const AppSettings(trashDestination: TrashDestination.system),
+      overrides: [systemTrashFlagProvider.overrideWithValue(true)],
     );
     await tester.tap(find.byType(MediaThumbnail).first);
     await tester.pumpAndSettle();

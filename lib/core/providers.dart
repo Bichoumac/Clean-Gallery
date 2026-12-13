@@ -156,6 +156,20 @@ Stream<Set<String>> trashedIds(Ref ref) =>
 Stream<List<TrashedItem>> trashItems(Ref ref) =>
     ref.watch(trashRepositoryProvider).watchItems();
 
+/// [systemTrashEnabled]; tests override it to run the Android's trash code.
+@Riverpod(keepAlive: true)
+bool systemTrashFlag(Ref ref) => systemTrashEnabled;
+
+/// Where "Move to trash" really sends items: the setting, unless Android's
+/// trash is switched off by [systemTrashEnabled] (then always the app).
+@riverpod
+TrashDestination trashDestinationInUse(Ref ref) {
+  if (!ref.watch(systemTrashFlagProvider)) return TrashDestination.app;
+  return ref.watch(
+    appSettingsControllerProvider.select((s) => s.trashDestination),
+  );
+}
+
 /// Items in Android's trash ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)),
 /// read from MediaStore each time the provider is read again: after a sync
 /// and after every trash, restore or delete.
@@ -165,11 +179,8 @@ Stream<List<TrashedItem>> trashItems(Ref ref) =>
 /// the platform refuses the query (e.g. no media permission).
 @riverpod
 Future<List<TrashedItem>> systemTrashItems(Ref ref) async {
-  final chosen = ref.watch(
-    appSettingsControllerProvider.select(
-      (s) => s.trashDestination == TrashDestination.system,
-    ),
-  );
+  final chosen =
+      ref.watch(trashDestinationInUseProvider) == TrashDestination.system;
   if (!chosen) return const [];
   try {
     return await ref.watch(mediaSourceProvider).systemTrash();

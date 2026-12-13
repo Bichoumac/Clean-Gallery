@@ -8,7 +8,6 @@ import 'package:clean_gallery/core/media/media_providers.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/router/app_router.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
-import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/core/theme/app_theme.dart';
 import 'package:clean_gallery/domain/album.dart';
@@ -248,8 +247,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   Future<void> _trash(MediaItem item) async {
     unawaited(HapticFeedback.selectionClick());
     final system =
-        ref.read(appSettingsControllerProvider).trashDestination ==
-        TrashDestination.system;
+        ref.read(trashDestinationInUseProvider) == TrashDestination.system;
     if (system) {
       // Android's trash asks first: nothing moves before the answer.
       final messenger = ScaffoldMessenger.of(context);

@@ -5,6 +5,7 @@ import 'package:clean_gallery/core/database/settings_repository.dart';
 import 'package:clean_gallery/core/database/trash_repository.dart';
 import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
+import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/media_item.dart';
@@ -22,6 +23,8 @@ import '../../helpers/pump_app.dart';
 void main() {
   final now = DateTime.now();
   const system = AppSettings(trashDestination: TrashDestination.system);
+  // Android's trash is behind a flag, off in the app until the device checks.
+  final enabled = [systemTrashFlagProvider.overrideWithValue(true)];
 
   FakeMediaSource source() => FakeMediaSource(
     items: [
@@ -108,6 +111,7 @@ void main() {
       bridge: bridge,
       database: db,
       settings: system,
+      overrides: enabled,
     );
     await tester.tap(find.byType(MediaThumbnail).first);
     await tester.pumpAndSettle();
@@ -130,7 +134,13 @@ void main() {
     final media = source();
     final answer = Completer<bool>();
     final bridge = _SlowBridge(answer.future);
-    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
     final actions = containerOf(tester).read(mediaActionsProvider);
 
     final pending = actions.trash([testItem(1)]);
@@ -156,6 +166,7 @@ void main() {
       bridge: bridge,
       database: db,
       settings: system,
+      overrides: enabled,
     );
     await tester.tap(find.byType(MediaThumbnail).first);
     await tester.pumpAndSettle();
@@ -175,7 +186,13 @@ void main() {
   ) async {
     final media = source();
     final bridge = androidBridge(media);
-    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
     await tester.tap(find.byType(MediaThumbnail).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Move to trash'));
@@ -193,7 +210,12 @@ void main() {
     tester,
   ) async {
     final bridge = FakePlatformBridge();
-    await pumpTestApp(tester, bridge: bridge, settings: system);
+    await pumpTestApp(
+      tester,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
     final actions = containerOf(tester).read(mediaActionsProvider);
     List<MediaItem> batch(int count) => [
       for (var id = 1; id <= count; id++) testItem(id),
@@ -224,7 +246,12 @@ void main() {
           inSystemTrash: true,
         ),
       ];
-    await pumpTestApp(tester, media: media, settings: system);
+    await pumpTestApp(
+      tester,
+      media: media,
+      settings: system,
+      overrides: enabled,
+    );
     await openTrash(tester);
 
     expect(shownIds(tester), ['9']);
@@ -248,7 +275,13 @@ void main() {
         inSystemTrash: true,
       ),
     ];
-    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
     await openTrash(tester);
     await tester.longPress(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
@@ -273,7 +306,13 @@ void main() {
         ),
       ];
     final bridge = FakePlatformBridge();
-    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
     await openTrash(tester);
     await tester.longPress(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
@@ -313,6 +352,7 @@ void main() {
       bridge: bridge,
       database: db,
       settings: system,
+      overrides: enabled,
     );
     await openTrash(tester);
     await tester.tap(find.text('Empty trash'));
@@ -383,7 +423,13 @@ void main() {
     (tester) async {
       final media = source();
       final bridge = androidBridge(media)..trashAnswers.addAll([true, false]);
-      await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+      await pumpTestApp(
+        tester,
+        media: media,
+        bridge: bridge,
+        settings: system,
+        overrides: enabled,
+      );
       await tester.tap(find.byType(MediaThumbnail).first);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Move to trash'));
@@ -451,6 +497,44 @@ void main() {
     expect(find.text('Nothing was deleted.'), findsNothing);
   });
 
+  testApp('with the flag off, the Android setting changes nothing', (
+    tester,
+  ) async {
+    final media = source();
+    final bridge = androidBridge(media);
+    // The flag is not overridden: the setting says Android, the app trash
+    // is used.
+    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    await tester.tap(find.byType(MediaThumbnail).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Move to trash'));
+    await tester.pumpAndSettle();
+
+    expect(bridge.trashRequests, isEmpty);
+    expect(media.systemTrashReads, 0);
+  });
+
+  testApp('Undo of more than 1000 items says how many came back', (
+    tester,
+  ) async {
+    final bridge = FakePlatformBridge();
+    await pumpTestApp(
+      tester,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
+    final actions = containerOf(tester).read(mediaActionsProvider);
+    final batch = [for (var id = 1; id <= 1500; id++) testItem(id)];
+    final moved = await actions.trash(batch);
+    expect(moved, hasLength(1500));
+
+    bridge.trashAnswers.addAll([true, false]);
+    final back = await actions.undoTrash([for (final i in moved) i.id]);
+
+    expect(back, 1000);
+  });
+
   testApp('the choice is saved under its own key and read back', (
     tester,
   ) async {
@@ -485,7 +569,13 @@ void main() {
         inSystemTrash: true,
       ),
     ];
-    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      settings: system,
+      overrides: enabled,
+    );
     await openTrash(tester);
     await tester.tap(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
