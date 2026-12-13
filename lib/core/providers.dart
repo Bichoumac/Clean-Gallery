@@ -174,8 +174,8 @@ TrashDestination trashDestinationInUse(Ref ref) {
 /// read from MediaStore each time the provider is read again: after a sync
 /// and after every trash, restore or delete.
 ///
-/// Empty unless the user chose Android's trash in Settings: with the
-/// default, the Trash shows the app trash only, as before. Also empty when
+/// Empty unless Android's trash is in use (the default): with Clean Gallery's
+/// trash chosen, the Trash shows the app trash only. Also empty when
 /// the platform refuses the query (e.g. no media permission).
 @riverpod
 Future<List<TrashedItem>> systemTrashItems(Ref ref) async {

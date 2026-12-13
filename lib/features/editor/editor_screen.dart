@@ -41,7 +41,7 @@ enum SaveMode {
   /// A new photo next to the original, which stays.
   copy,
 
-  /// A new photo, and the original moved to the app trash.
+  /// A new photo, and the original moved to the trash chosen in Settings.
   replace,
 }
 

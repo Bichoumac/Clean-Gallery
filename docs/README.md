@@ -42,7 +42,7 @@ Planned file: `features/people.md` (M10, postponed).
 | [features/viewer.md](features/viewer.md) | Full-screen viewer and video playback. |
 | [features/favorites.md](features/favorites.md) | System favorites. |
 | [features/sharing.md](features/sharing.md) | Share sheet and location removal. |
-| [features/trash.md](features/trash.md) | App trash, retention and purge. |
+| [features/trash.md](features/trash.md) | The two trashes (Android's, the default, and Clean Gallery's), retention and purge. |
 | [features/settings.md](features/settings.md) | Settings tab. |
 | [features/about.md](features/about.md) | About page, privacy policy link, licenses and credits. |
 | [features/duplicates.md](features/duplicates.md) | Duplicates tile and screen: certain and similar groups, Best badge, Not duplicates, cleaning. |
