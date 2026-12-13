@@ -130,6 +130,89 @@ void main() {
     expect(find.byType(GroupStrip), findsNothing);
   });
 
+  // 1 and 3 are identical copies; 2, 4 and 5 are unrelated photos.
+  FakeMediaSource source5() {
+    final media = FakeMediaSource(
+      items: [
+        testItem(1, takenAt: now, sizeBytes: 2000),
+        for (var i = 2; i <= 5; i++)
+          testItem(
+            i,
+            takenAt: now.subtract(Duration(minutes: i - 1)),
+            sizeBytes: i == 3 ? 2000 : 0,
+          ),
+      ],
+    );
+    media.hashes
+      ..['1'] = 'same'
+      ..['3'] = 'same';
+    return media;
+  }
+
+  /// Ids trashed from the strip, as the strip shows them.
+  Set<String> dimmed(WidgetTester tester) =>
+      tester.widget<GroupStrip>(find.byType(GroupStrip)).trashed;
+
+  testApp('after a trash from the strip with nothing left to sort, a later '
+      'trash from the action bar looks the group up again', (tester) async {
+    await pumpTestApp(tester, media: source5());
+    await openPhoto(tester, 0);
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_3.jpg');
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    // Nothing left to sort: photo 4 shows, with the strip and its Undo.
+    expect(shownName(tester), 'IMG_4.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(dimmed(tester), {'3'});
+
+    await tester.tap(trashButton);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_5.jpg');
+    expect(find.byType(GroupStrip), findsNothing);
+  });
+
+  testApp('trashing the two photos of the strip keeps them dimmed with their '
+      'Undo, which restores the last', (tester) async {
+    await pumpTestApp(tester, media: source5());
+    await openPhoto(tester, 0);
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_3.jpg');
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(dimmed(tester), {'1', '3'});
+
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(dimmed(tester), {'1'});
+    expect(shownName(tester), 'IMG_3.jpg');
+  });
+
+  testApp('restoring the first photo of the strip from its thumbnail keeps '
+      'the strip and the other trashed photo', (tester) async {
+    await pumpTestApp(tester, media: source5());
+    await openPhoto(tester, 0);
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_4.jpg');
+    expect(dimmed(tester), {'1', '3'});
+
+    // Photo 1 comes back before the photo shown: the page that shows the
+    // restored photo is not in the strip while the list grows.
+    final strip = tester.widget<GroupStrip>(find.byType(GroupStrip));
+    strip.onRestore(strip.group.items.firstWhere((i) => i.id == '1'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_1.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(dimmed(tester), {'3'});
+  });
+
   testApp('a thumbnail of the strip shows that photo', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 0);

@@ -28,8 +28,8 @@ Last updated: 2026-12-13 — Issue #31
 | — | Issue #24 (manual duplicate groups: create, add, merge) | Branch `feat/issue-24-manual-groups`, PR #32, see [below](#issue-24-manual-duplicate-groups) |
 | — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, PR #33, see [below](#issue-25-group-thumbnails-in-clean-mode) |
 | — | Issue #26 (Trash behaves like a regular album: viewer, long press to select) | Branch `feat/issue-26-trash-as-album`, PR #34, see [below](#issue-26-trash-as-a-regular-album) |
-| — | Issue #31 (group strip refreshed after a trash) | Branch `fix/issue-31-strip-refresh-after-trash`, see [below](#issue-31-group-strip-after-a-trash) |
 | — | Issue #27 (opt-in weekly check for a newer release) | Branch `feat/issue-27-opt-in-release-check`, PR #36, see [below](#issue-27-opt-in-check-for-new-releases) |
+| — | Issue #31 (group strip refreshed after a trash) | Branch `fix/issue-31-strip-refresh-after-trash`, PR #39, see [below](#issue-31-group-strip-after-a-trash) |
 | — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
@@ -540,10 +540,11 @@ Merged into `main`. Summary:
 
 ## Issue #31: group strip after a trash
 
-Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), found while reviewing PR #29. Branch `fix/issue-31-strip-refresh-after-trash`.
+Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), found while reviewing PR #29. Branch `fix/issue-31-strip-refresh-after-trash`, PR #39.
 
 - **Done**: after a trash from the action bar (or a purge or sync that shrinks the list), the viewer looks the group up again for the photo now shown, so its strip shows (or is gone) at once instead of after a swipe. A move to a photo of the strip keeps the strip and its marks; the lookup counter still guards against a stale manual reload ([features/viewer.md](features/viewer.md#group-strip)).
-- **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (strip right after a trash for a group of two and of three, none outside a group) and [viewer_snackbar_test.dart](../test/features/viewer/viewer_snackbar_test.dart) (the snackbar clears the strip that now shows at once). On a device: not yet checked (item 46c of [testing.md](testing.md)).
+- **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (strip right after a trash for a group of two and of three, none outside a group) and [viewer_snackbar_test.dart](../test/features/viewer/viewer_snackbar_test.dart) (the snackbar clears the strip that now shows at once). Review round: the strip now takes over the photo a Trash from the strip lands on, so a later trash looks the group up again; guard tests added in [manual_group_flow_test.dart](../test/features/duplicates/manual_group_flow_test.dart). On a device: not yet checked (item 46c of [testing.md](testing.md)).
+- **Left for follow-up**: `_pendingTarget` is cleared only when its id is in the list (a target outside it stays set); after an action-bar trash of a strip member, that member stays listed as active in the strip.
 
 ## Open questions
 

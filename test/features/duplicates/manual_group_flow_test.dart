@@ -11,6 +11,7 @@ import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/duplicates/duplicates_screen.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
+import 'package:clean_gallery/features/viewer/viewer_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1017,6 +1018,86 @@ void main() {
     // The read ends first, while the groups are still held.
     gated.gate!.complete();
     await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+  });
+
+  /// The action bar's trash button, not the strip's.
+  final barTrash = find.descendant(
+    of: find.byKey(viewerActionBarKey),
+    matching: find.byIcon(Icons.delete_outline_rounded),
+  );
+
+  testApp('a trash from the action bar that lands on a photo of the strip '
+      'keeps the strip and its Keep mark', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openFromGrid(tester, 0);
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.kept, {'1'});
+
+    // Photo 2 is shown: trashing it shows photo 3, which is in the strip.
+    await tester.tap(barTrash);
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNotNull);
+    expect(strip(tester)!.kept, {'1'});
+  });
+
+  testApp('a reload running before a trash from the action bar does not show '
+      'on the next photo', (tester) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openFromGrid(tester, 2); // photo 3
+    gated
+      ..gate = Completer<void>()
+      ..groupsGate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    // Photo 3 goes to the trash: photo 4, in no group, is shown.
+    await tester.tap(barTrash);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    // The read ends first, while the groups are still held.
+    gated.gate!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+  });
+
+  testApp('a change of the manual groups while the groups recompute after a '
+      'trash from the action bar does not bring the old group onto the next '
+      'photo', (tester) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openFromGrid(tester, 2); // photo 3
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    gated.groupsGate = Completer<void>();
+    await tester.tap(barTrash);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Another change of the manual groups, before the lookup for photo 4.
+    await tester.runAsync(
+      () =>
+          containerOf(tester)
+              .read(manualGroupRepositoryProvider)
+              .create(['2', '3']),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(strip(tester), isNull, reason: 'photo 4 is in no group');
     gated.groupsGate!.complete();
     await tester.pumpAndSettle();
