@@ -3,8 +3,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'trashed_item.freezed.dart';
 
-/// A media item in the app trash: hidden everywhere, still on disk until it
-/// is restored or deleted for good.
+/// A media item in the app trash or in Android's trash: hidden in the app,
+/// still on disk until it is restored or deleted for good.
 @freezed
 abstract class TrashedItem with _$TrashedItem {
   /// Creates a trash entry.
@@ -20,6 +20,11 @@ abstract class TrashedItem with _$TrashedItem {
 
     /// Folder it came from, e.g. `Camera`.
     required String originalFolder,
+
+    /// Whether the item is in Android's trash (ADR 0037) rather than the
+    /// app trash. Then [trashedAt] is not known and equals [expiresAt],
+    /// which is Android's `DATE_EXPIRES`.
+    @Default(false) bool inSystemTrash,
   }) = _TrashedItem;
 
   const TrashedItem._();

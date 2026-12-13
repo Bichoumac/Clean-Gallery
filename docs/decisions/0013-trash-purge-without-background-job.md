@@ -2,7 +2,7 @@
 
 Why expired trash items are purged when the app is open instead of by a daily WorkManager task, as the brief asks.
 
-Last updated: 2026-10-25 — Milestone M2
+Last updated: 2026-12-13 — Issue #28
 
 - **Status**: Accepted by the product owner on 2026-10-25 (purge at launch, no reminder notification)
 - **Date**: 2026-10-25
@@ -29,3 +29,7 @@ On Android 11 and later, an app can delete another app's media (the camera's pho
 
 - Expired items stay on the device until the user next opens the app. They remain hidden in the app meanwhile.
 - The reminder notification variant was declined; it can still be added later without changing the purge itself.
+
+## Update, 2026-12-13 (ADR 0037)
+
+The purge handles the app trash only. Items in Android's trash (a user setting, [ADR 0037](0037-use-the-system-trash.md)) have nothing to purge: Android deletes them itself after its own period, and the app never touches them at launch or resume.

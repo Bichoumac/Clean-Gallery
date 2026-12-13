@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-13 — Issue #31
+Last updated: 2026-12-13 — Issue #28
 
 ## Milestones
 
@@ -554,8 +554,19 @@ Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), f
 
 - **Done**: after a trash from the action bar (or a purge or sync that shrinks the list), the viewer looks the group up again for the photo now shown, so its strip shows (or is gone) at once instead of after a swipe. A move to a photo of the strip keeps the strip and its marks; the lookup counter still guards against a stale manual reload ([features/viewer.md](features/viewer.md#group-strip)).
 - **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (strip right after a trash for a group of two and of three, none outside a group) and [viewer_snackbar_test.dart](../test/features/viewer/viewer_snackbar_test.dart) (the snackbar clears the strip that now shows at once). Review round: the strip now takes over the photo a Trash from the strip lands on, so a later trash looks the group up again; guard tests added in [manual_group_flow_test.dart](../test/features/duplicates/manual_group_flow_test.dart). On a device: not yet checked (item 46d of [testing.md](testing.md)).
+- **Hidden for now** (product owner): `systemTrashEnabled = false` hides the setting until the device checks pass; swipe Undo ignores a second tap while running; a partly declined Undo of more than 1,000 items says "N of M restored".
 - **Review fixes**: a next photo to sort that takes the trashed photo's place (no page change) now becomes the photo the strip is looked up for; a next photo to sort that the viewer does not list is no longer set as a pending target (it blocked the lookup for the rest of the visit).
 - **Left for follow-up**: after an action-bar trash of a strip member, that member stays listed as active in the strip. Product question (not changed): after a Trash from the strip with nothing left to sort, the landing photo keeps the old group's strip (for Undo) instead of showing its own group.
+
+## Issue #28: Android's trash
+
+[Issue #28](https://github.com/Bichoumac/Clean-Gallery/issues/28), [ADR 0037](decisions/0037-use-the-system-trash.md) (accepted 2026-12-13). Branch `feat/issue-28-system-trash`, PR #40. This supersedes the decision of 2026-10-25 to keep only the app trash.
+
+- **Done**: a setting *Settings → Trash → Move deleted items to* (Clean Gallery's trash by default, unchanged; or Android's trash). With Android's trash, `MediaActions.trash` calls the new channel method `trashMedia` (`createTrashRequest`), writes no `trash_entries` row and removes the items from the library only after the system accepts; a declined request changes nothing; Undo and Restore call `createTrashRequest(…, false)`. The Trash screen also lists Android's trash (`MATCH_ONLY`, days left from `DATE_EXPIRES`), with restore and delete for good, and a separate *Empty Android's trash*. The retention setting and the purge concern the app trash only. Batches go in requests of 1,000.
+- **Choices the ADR left open**: *Empty trash* leaves Android's trash alone (own button); items trashed by other apps are listed when Android's trash is chosen (the default shows the app trash only); chunks of 1,000 (delete for good is chunked the same way); a declined chunk stops the batch; items trashed in Android leave the index at once (as a sync would) and come back with a sync after a restore.
+- **Tests**: [system_trash_test.dart](../test/features/trash/system_trash_test.dart), [system_trash_strip_test.dart](../test/features/viewer/system_trash_strip_test.dart) and the Android's-trash group of `swipe_session_test.dart`.
+- **Review fixes**: Android's trash shows only when chosen (default unchanged); the swipe Undo removes its own history row; declined take-outs change nothing and say so; delete for good reports partial success; `trashMedia` needs an explicit `trash: true`.
+- **Not verified**: the Samsung and Xiaomi device checks and the thumbnail, video and delete behaviours of trashed items are open ([testing.md](testing.md#issue-28--androids-trash-to-verify-on-a-device)). The 2026-10-25 trash decision above is superseded.
 
 ## Open questions
 

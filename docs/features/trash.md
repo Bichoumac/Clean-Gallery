@@ -1,16 +1,43 @@
 # Trash
 
-The app's own trash: every delete in Clean Gallery lands here first, and items are deleted from the device only after the retention period, with the user's confirmation.
+Where deleted items go first: Clean Gallery's own trash (the default) or Android's trash, as set in Settings ([ADR 0037](../decisions/0037-use-the-system-trash.md)). Items are deleted from the device only from a trash, with the user's confirmation.
 
-Last updated: 2026-12-13 — Fixes
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 
 Deleting from the viewer, a selection or (later) cleanup tools never removes a file at once: it records the item in the trash, which hides it everywhere in the app. The user can restore it, delete it for good, or let it expire after the retention period set in Settings (1 to 90 days, 30 by default).
 
+## Two trashes
+
+**The Android option is hidden for now**: the constant `systemTrashEnabled` (`app_settings.dart`) is `false`, so Settings does not show the choice and every delete goes to Clean Gallery's trash, whatever a stored setting says. The code and its tests stay (tests turn the flag on through `systemTrashFlagProvider`); the flag is set to `true` once the Samsung and Xiaomi checks pass.
+
+Settings → Trash → *Move deleted items to* has two values:
+
+| | Clean Gallery (default) | Android |
+| --- | --- | --- |
+| Move to trash | Writes a `trash_entries` row; the file is untouched; no prompt | `MediaStore.createTrashRequest(…, true)` through the `trashMedia` channel method; the system asks to confirm (once per request, none with Media management on Android 12+); no `trash_entries` row |
+| Retention | Settings value (1 to 90 days), purged at launch and resume | Android's (`DATE_EXPIRES`, typically 30 days); the app cannot change it and never purges it |
+| Other galleries | Still show the item | Hide it (and may list it in their own trash: unverified on Samsung and Xiaomi) |
+| Undo (snackbar) | Instant | `createTrashRequest(…, false)`: a second system prompt |
+| Restore | Deletes the row | `createTrashRequest(…, false)` |
+| Delete for good | `createDeleteRequest` | `createDeleteRequest` |
+
+The default behaves exactly as before for users who never change it: with the default setting the Trash screen, the Albums Trash count and the viewer from the Trash show the app trash only, and there is no Android button, even if Android's trash holds items (the query is not made).
+
+With Android's trash, the call is asynchronous and can be declined: **the items leave the library only after the system accepts**. A declined or failed request changes nothing and a snackbar says "Nothing was moved to the trash." A batch is sent in requests of at most 1,000 items (Android 16 refuses more than 2,000); the first declined request stops the batch, and the snackbar says "N of M items moved to trash". After an accepted request the items are removed from the media index at once (what the next sync would do, since MediaStore no longer lists them), and the lists reload. Restoring syncs the index, so the items come back as new rows with the same MediaStore id.
+
+**Cascades when an item leaves the index** (Android's trash accepted): its `trash_entries` (none), `duplicate_members`, `ignored_pairs` and **`swipe_history`** rows go with its `assets` row. The swipe session therefore undoes by asset id, never "the last row": after keep 2, trash 3 (Android), Undo, the history is still [keep 2]. A declined or failed take-out of Android's trash (Undo snackbar, the viewer strip, the swipe Undo) changes nothing and says "Nothing was restored." The UI changes only after the system accepted.
+
+**User albums, manual groups and slideshows** keep their rows for an item in Android's trash: their `asset_id` is not a foreign key ([database.md](../database.md)), the same rule as for an item deleted by another app. They skip the item while it is out of the index and show it again once it is back (same id). Duplicate-group membership and "Not duplicates" pairs of the item are cascade-deleted with its index row, like for any removal, and rebuilt by the next scan.
+
+**Only when the user chose Android's trash**, the Trash screen reads **both sources**: the app's `trash_entries` and a MediaStore query with `QUERY_ARG_MATCH_TRASHED = MATCH_ONLY` (`systemTrash`). It then lists every item in Android's trash, including items trashed by another app or by the phone's Gallery. Switching back to the default hides Android's trash again (the items stay in Android's trash until it expires them or the user switches again). The days left come from `DATE_EXPIRES`.
+
+**Empty trash** empties the app trash only, as before. Deleting for good goes in requests of 1,000: if a later request is declined, the earlier ones stay deleted (and forgotten in the database) and the snackbar says "N of M items deleted". Android's trash has its own button, *Empty Android's trash*, shown only when it holds items: deleting items that Android would keep for its retention period is done only on that explicit tap (then confirmation, then one system prompt per 1,000 items). Selecting items and *Delete for good* works on either trash.
+
 ## User flows
 
-1. **Move to trash** from the viewer (trash button in the bottom action bar) or a selection (selection bar): the items disappear and a snackbar offers *Undo*. In the viewer the snackbar floats above the bottom bar (the action bar, and the group strip above it when it shows) with the usual 10 dp gap, so the trash button stays free and several photos can be trashed in a row.
+1. **Move to trash** (with Android's trash, after the system's answer) from the viewer (trash button in the bottom action bar) or a selection (selection bar): the items disappear and a snackbar offers *Undo*. In the viewer the snackbar floats above the bottom bar (the action bar, and the group strip above it when it shows) with the usual 10 dp gap, so the trash button stays free and several photos can be trashed in a row.
 2. **Albums → Trash**: grid of trashed items with the days left on each.
 3. **Tap** a trashed item to open it full screen in the [viewer](viewer.md#opened-from-the-trash), with swipe, zoom and the details panel. The viewer shows only trashed items, and the days left are in its details panel.
 4. **Long press** an item to select it. Then taps toggle the selection, as in the albums, and the selection bar offers **Restore** or **Delete for good**. **Empty trash** stays at the top.
@@ -77,9 +104,14 @@ Trashed items are hidden in two ways:
 - [trash_viewer_test.dart](../../test/features/trash/trash_viewer_test.dart) (issue #26): a tap opens the viewer, a long press selects and taps toggle, Empty trash, the viewer's action bar from the Trash, swiping through trash items only, days left in the details panel, Restore (no file touched, the item is back in the library) and Delete for good from the viewer (next item, previous, closing, cancel, declined prompt, failing system call), and an earlier item leaving the trash while the viewer is open (the viewer keeps the item shown).
 - [media_actions_test.dart](../../test/core/media/media_actions_test.dart): `deleteForever` removes the item from the saved slideshows (rows and count), keeps it when the system prompt is declined, and the purge at launch does the same.
 - [trash_flow_test.dart](../../test/features/trash/trash_flow_test.dart): trash from the viewer with undo, Trash screen with days left, restore and delete after confirming (items now selected by a long press), declined deletion, expiry prompt, silent purge with Media management, Trash album count.
+- [system_trash_test.dart](../../test/features/trash/system_trash_test.dart) (issue #28): the default never asks Android, Android's trash (request sent, no `trash_entries` row, the item stays until the system answers, a declined request changes nothing, Undo), batches split in 1,000 and a declined chunk stopping the rest, the Trash lists Android's items with their days left, restore and delete for good of an Android item (also from the viewer), Empty trash leaving Android's trash, the purge never touching Android's trash, the setting saved under `trash_destination`, the default setting listing nothing of Android's trash, a declined Undo (snackbar), a partly declined delete for good. Also [system_trash_strip_test.dart](../../test/features/viewer/system_trash_strip_test.dart) (a declined restore from the group strip) and the Android's-trash group of [swipe_session_test.dart](../../test/features/swipe/swipe_session_test.dart) (undo keeps the previous decision, a declined undo changes nothing).
 - [selection_test.dart](../../test/features/library/selection_test.dart): trash a selection and undo.
 
 ## Known limitations / future work
 
 - **No background purge**: the brief asks for a daily WorkManager task, but Android only lets an app delete other apps' media through a system request launched from a visible screen, even with "Media management". The product owner accepted the purge at launch and resume ([ADR 0013](../decisions/0013-trash-purge-without-background-job.md)).
-- **Trashed items stay visible in other galleries** until deleted for good, since the file is untouched. Using Android's own trash (`createTrashRequest`) was considered: it would hide them everywhere, but asks for a confirmation on every trash without Media management and has a fixed 30-day retention. The product owner chose to keep the app trash (2026-10-25), useful if Clean Gallery becomes the main gallery.
+- **Trashed items stay visible in other galleries** with Clean Gallery's trash, since the file is untouched. The decision of 2026-10-25 to keep only the app trash is **superseded by [ADR 0037](../decisions/0037-use-the-system-trash.md)** (2026-12-13): Android's trash is now an option in Settings, and the app trash stays the default.
+- **Android's trash, open points** (device checks listed in [testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device)): whether the Samsung and Xiaomi galleries show items trashed this way; whether thumbnails, full images and videos of trashed items load (the thumbnail loader is unchanged: `loadThumbnail` takes no query arguments, so no documented way to include trashed items exists; they may show blank); whether `createDeleteRequest` accepts items already in Android's trash.
+- **Items in Android's trash have no known trash date** (Android gives only `DATE_EXPIRES`): they are ordered by expiry.
+- **The storage summary** (Stats) counts the app trash only.
+- **An item restored or trashed outside the app** shows up at the next sync (launch, return to the app, pull to refresh).

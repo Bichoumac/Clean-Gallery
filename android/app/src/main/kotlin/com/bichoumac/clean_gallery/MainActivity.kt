@@ -137,6 +137,12 @@ class MainActivity : FlutterActivity() {
                 call.argument<Boolean>("favorite") == true,
                 result,
             )
+            "trashMedia" -> actions.trash(
+                MediaActions.Item.listFrom(call.argument("items")),
+                call.argument<Boolean>("trash") == true,
+                result,
+            )
+            "systemTrash" -> onWorker(result) { mediaIndex.trashed() }
             "deleteMedia" -> actions.delete(
                 MediaActions.Item.listFrom(call.argument("items")),
                 result,

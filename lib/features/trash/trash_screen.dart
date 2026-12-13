@@ -7,18 +7,19 @@ import 'package:clean_gallery/core/media/selection_bar.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/router/app_router.dart';
 import 'package:clean_gallery/core/router/compact_nav_bar.dart';
+import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// The app trash, a grid like an album: items with the days left before
-/// deletion. A tap opens the item in the viewer; a long press selects, then
-/// taps toggle the selection, to restore or delete for good. Empty trash
-/// clears it all.
+/// The trash, a grid like an album: the app trash, and Android's trash
+/// when the user chose it in Settings, with the days left before deletion.
+/// A tap opens the item in the viewer; a long press selects, then taps
+/// toggle the selection, to restore or delete for good. Empty trash clears
+/// the app trash.
 class TrashScreen extends ConsumerStatefulWidget {
   /// Creates the trash screen.
   const TrashScreen({super.key});
@@ -72,12 +73,14 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   Future<void> _restore(List<TrashedItem> items) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    await ref.read(mediaActionsProvider).restore([
-      for (final entry in items) entry.item.id,
-    ]);
+    final back = await ref.read(mediaActionsProvider).restoreEntries(items);
     _clearSelection();
     messenger.showSnackBar(
-      SnackBar(content: Text(l10n.restoredSnack(items.length))),
+      SnackBar(
+        content: Text(
+          back == 0 ? l10n.trashRestoreDeclined : l10n.restoredSnack(back),
+        ),
+      ),
     );
   }
 
@@ -102,18 +105,22 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       ),
     );
     if (!(confirmed ?? false)) return;
-    var done = false;
-    try {
-      done = await ref.read(mediaActionsProvider).deleteForever([
-        for (final entry in items) entry.item,
-      ]);
-    } on PlatformException {
-      // The system call failed: same as a declined prompt.
-    }
-    if (done) {
+    final gone = await ref.read(mediaActionsProvider).deleteItems([
+      for (final entry in items) entry.item,
+    ]);
+    if (gone == items.length) {
       _clearSelection();
     } else {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.trashDeleteDeclined)));
+      // Some chunks may have gone: say how many.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            gone == 0
+                ? l10n.trashDeleteDeclined
+                : l10n.trashDeletePartial(gone, items.length),
+          ),
+        ),
+      );
     }
   }
 
@@ -121,7 +128,18 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final items = ref.watch(trashItemsProvider).value ?? const <TrashedItem>[];
+    final items =
+        ref.watch(trashContentsProvider).value ?? const <TrashedItem>[];
+    final appItems = [
+      for (final entry in items)
+        if (!entry.inSystemTrash) entry,
+    ];
+    final systemItems = [
+      for (final entry in items)
+        if (entry.inSystemTrash) entry,
+    ];
+    final systemChosen =
+        ref.watch(trashDestinationInUseProvider) == TrashDestination.system;
     final retention = ref
         .watch(appSettingsControllerProvider)
         .trashRetentionDays;
@@ -162,9 +180,12 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                             style: theme.textTheme.headlineLarge,
                           ),
                         ),
-                        if (items.isNotEmpty)
+                        // Empty trash empties the app's trash only: Android's
+                        // trash has its own button, so that nothing in it is
+                        // deleted for good by a tap meant for the other.
+                        if (appItems.isNotEmpty)
                           TextButton(
-                            onPressed: () => _deleteForever(items),
+                            onPressed: () => _deleteForever(appItems),
                             child: Text(l10n.trashEmptyAll),
                           ),
                       ],
@@ -183,6 +204,31 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                   ),
                 ),
               ),
+              if (systemItems.isNotEmpty || systemChosen)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      l10n.trashSystemInfo,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              if (systemItems.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => _deleteForever(systemItems),
+                        child: Text(l10n.trashEmptySystem),
+                      ),
+                    ),
+                  ),
+                ),
               if (items.isEmpty)
                 SliverToBoxAdapter(
                   child: _EmptyTrash(l10n: l10n, days: retention),

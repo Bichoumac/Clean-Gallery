@@ -63,7 +63,8 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
           return byCount != 0 ? byCount : order[a.id]!.compareTo(order[b.id]!);
         });
     }
-    final trash = ref.watch(trashItemsProvider).value ?? const <TrashedItem>[];
+    final trash =
+        ref.watch(trashContentsProvider).value ?? const <TrashedItem>[];
     final located = ref.watch(locatedMediaProvider).value;
     final mine = ref.watch(userAlbumsProvider).value ?? const <UserAlbum>[];
     final saved =

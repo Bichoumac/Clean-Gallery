@@ -59,6 +59,15 @@ final class SwipeRepository {
     await (_db.delete(history)..where((t) => t.id.equals(last.id))).go();
   }
 
+  /// Forgets the decision on [assetId] in [session], if it has one.
+  ///
+  /// Not "the last one": an item taken out of the index (Android's trash)
+  /// loses its history row by cascade, and its undo must not take the
+  /// previous card's decision instead.
+  Future<void> removeAsset(String session, int assetId) => (_db.delete(
+    _db.swipeHistory,
+  )..where((t) => t.session.equals(session) & t.assetId.equals(assetId))).go();
+
   /// Forgets every decision of [session], to start it over.
   Future<void> clear(String session) => (_db.delete(
     _db.swipeHistory,

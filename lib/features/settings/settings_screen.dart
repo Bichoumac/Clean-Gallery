@@ -164,6 +164,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _Section(
           title: l10n.settingsTrash,
           children: [
+            if (ref.watch(systemTrashFlagProvider)) ...[
+              _Labeled(
+                label: l10n.settingsTrashDestination,
+                child: SegmentedButton<TrashDestination>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: TrashDestination.app,
+                      label: Text(l10n.settingsTrashApp),
+                    ),
+                    ButtonSegment(
+                      value: TrashDestination.system,
+                      label: Text(l10n.settingsTrashSystem),
+                    ),
+                  ],
+                  selected: {settings.trashDestination},
+                  onSelectionChanged: (value) =>
+                      unawaited(controller.setTrashDestination(value.single)),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  l10n.settingsTrashDestinationHelp,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
             _RetentionSlider(
               days: settings.trashRetentionDays,
               onChanged: controller.setTrashRetentionDays,

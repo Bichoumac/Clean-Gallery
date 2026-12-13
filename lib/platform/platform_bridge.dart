@@ -27,6 +27,14 @@ abstract interface class PlatformBridge {
   /// declined.
   Future<bool> setFavorite(List<MediaItem> items, {required bool favorite});
 
+  /// Moves [items] to Android's trash, or takes them out of it with
+  /// `trash: false` (`MediaStore.createTrashRequest`).
+  ///
+  /// Shows one system confirmation for the whole batch, unless the app has
+  /// "Media management". Returns `true` when applied, `false` when the user
+  /// declined. At most 2000 items per call; callers send 1000 at most.
+  Future<bool> trashMedia(List<MediaItem> items, {required bool trash});
+
   /// Deletes [items] from the device for good.
   ///
   /// Shows one system confirmation for the whole batch, unless the app has

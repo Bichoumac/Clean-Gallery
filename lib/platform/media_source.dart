@@ -2,6 +2,7 @@ import 'package:clean_gallery/domain/geo.dart';
 import 'package:clean_gallery/domain/gray_image.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/domain/media_metadata.dart';
+import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:flutter/widgets.dart';
 
 /// Read access to the device's photos and videos.
@@ -46,6 +47,11 @@ abstract interface class MediaSource {
   /// The location needs the media location permission; without it, it is
   /// left out.
   Future<MediaMetadata> metadata(MediaItem item);
+
+  /// Items in Android's trash (`MATCH_ONLY` trashed), whatever app trashed
+  /// them, with their expiry (`DATE_EXPIRES`). Each is a `TrashedItem` with
+  /// `inSystemTrash` set.
+  Future<List<TrashedItem>> systemTrash();
 
   /// Location of each of [items], read from the file headers, by id; items
   /// without a location, or that cannot be read, are left out.

@@ -66,7 +66,25 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen> {
     unawaited(HapticFeedback.lightImpact());
     final done = await _session.decide(action);
     if (!done) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.favoriteDeclined)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            action == SwipeAction.trash
+                ? l10n.trashDeclined
+                : l10n.favoriteDeclined,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _undo() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await _session.undo()) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.trashRestoreDeclined)),
+      );
     }
   }
 
@@ -92,15 +110,12 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen> {
                 state: state,
                 title: widget.title,
                 onRestart: _session.restart,
-                onUndo: canUndo ? _session.undo : null,
+                onUndo: canUndo ? _undo : null,
               ),
             _ => SafeArea(
               child: Column(
                 children: [
-                  _Header(
-                    title: widget.title,
-                    onUndo: canUndo ? _session.undo : null,
-                  ),
+                  _Header(title: widget.title, onUndo: canUndo ? _undo : null),
                   if (value != null && value.total > 0)
                     _Progress(done: value.done, total: value.total),
                   Expanded(

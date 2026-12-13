@@ -275,15 +275,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             rgba: bytes.buffer.asUint8List(),
           );
       await ref.read(mediaIndexProvider.notifier).sync();
-      if (mode == SaveMode.replace) {
-        await ref.read(mediaActionsProvider).trash([photo]);
-      }
+      // With Android's trash the user may decline: then the original
+      // stays and the edit is only a copy.
+      final replaced =
+          mode == SaveMode.replace &&
+          (await ref.read(mediaActionsProvider).trash([photo])).isNotEmpty;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            mode == SaveMode.copy
-                ? l10n.editorSavedCopy
-                : l10n.editorSavedReplace,
+            replaced ? l10n.editorSavedReplace : l10n.editorSavedCopy,
           ),
         ),
       );

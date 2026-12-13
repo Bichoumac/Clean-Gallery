@@ -4,8 +4,9 @@ Whether deleted photos should go to Android's own trash (the one other galleries
 
 Last updated: 2026-12-13 — Issue #28
 
-- **Status**: Accepted by the product owner on 2026-12-13 (decision below: user setting, app trash by default). No code is written before the PR review; the setting does not ship before the device checks on Samsung and Xiaomi.
+- **Status**: Accepted by the product owner on 2026-12-13 (decision below: user setting, app trash by default). The code is merged (PR #40) with the setting **hidden** behind the constant `systemTrashEnabled` (`false`, in `lib/core/settings/app_settings.dart`): it is switched on only after the device checks on Samsung and Xiaomi pass ([testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device)).
 - **Date**: 2026-12-13
+- **Implemented in PR #40** (issue #28). The Samsung and Xiaomi device checks are still open, see [testing.md](../testing.md#issue-28--androids-trash-to-verify-on-a-device).
 
 ## Context
 

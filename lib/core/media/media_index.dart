@@ -134,6 +134,9 @@ class MediaIndex extends _$MediaIndex {
     if (settings.indexRules != indexRulesVersion) {
       await controller.setIndexRules(indexRulesVersion);
     }
+    // Android's trash may have changed since it was read (trashed or
+    // restored elsewhere).
+    if (ref.mounted) ref.invalidate(systemTrashItemsProvider);
     if (ref.mounted && !state.ready) state = state.copyWith(ready: true);
   }
 }

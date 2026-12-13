@@ -2,7 +2,7 @@
 
 The app stores its index, analysis results, trash, albums, saved slideshows, memories, rituals and settings in a local SQLite database managed by Drift. It runs on a background isolate so queries never block the UI. This file lists the schema, indexes and migration history.
 
-Last updated: 2026-12-12 — Issue #24
+Last updated: 2026-12-13 — Issue #28
 
 Source: [tables.dart](../lib/core/database/tables.dart), [app_database.dart](../lib/core/database/app_database.dart).
 
@@ -108,7 +108,7 @@ Primary key: (`group_id`, `asset_id`): an item is in a group once. An item can b
 
 ### `trash_entries`
 
-Used since M2 by [TrashRepository](../lib/core/database/trash_repository.dart) ([trash.md](features/trash.md)). The trashed item's `assets` row is normally already there (the index); if not, trashing inserts a minimal one with `INSERT OR IGNORE`, completed by the next sync. The trash screen reads items from `assets`, without querying MediaStore. Deleting an item for good deletes its asset row, which cascades to its trash entry; so does a sync that finds the item gone from the device (except with limited access, see [library.md](features/library.md#media-index)).
+Used since M2 by [TrashRepository](../lib/core/database/trash_repository.dart) ([trash.md](features/trash.md)). The trashed item's `assets` row is normally already there (the index); if not, trashing inserts a minimal one with `INSERT OR IGNORE`, completed by the next sync. The app trash screen reads items from `assets`, without querying MediaStore; items in Android's trash have no row here (they are read from MediaStore, [trash.md](features/trash.md#two-trashes)). Deleting an item for good deletes its asset row, which cascades to its trash entry; so does a sync that finds the item gone from the device (except with limited access, see [library.md](features/library.md#media-index)).
 
 The brief calls this table `trash`. The Dart class is `TrashEntries` (table `trash_entries`) so that the plural table and singular row names read naturally (`TrashEntries` / `TrashRow`).
 
@@ -129,7 +129,7 @@ The brief calls this table `trash`. The Dart class is `TrashEntries` (table `tra
 | `asset_id` | INTEGER FK → `assets.id` | Cascade: a deleted item leaves its session |
 | `action` | TEXT | `keep` / `trash` / `favorite` |
 
-Written by `SwipeRepository` since M5: one row per decision, the last row removed on *Undo*, every row of a session removed on *Start over* ([features/swipe.md](features/swipe.md)).
+Written by `SwipeRepository` since M5: one row per decision, the row of the undone card removed on *Undo* (by asset id), every row of a session removed on *Start over* ([features/swipe.md](features/swipe.md)).
 
 ### `user_albums`
 
@@ -214,6 +214,7 @@ Known keys are constants in `SettingKeys` ([settings_repository.dart](../lib/cor
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `onboarding_completed` | bool | First-launch flow done |
+| `trash_destination` | `app` / `system` | Where "Move to trash" sends items (default `app`); `system` is Android's trash ([ADR 0037](decisions/0037-use-the-system-trash.md)). No schema change: the `settings` table holds any key |
 | `trash_retention_days` | int, 1–90 | Days before a trashed item expires (default 30) |
 | `remove_gps_on_share` | bool | Default of the share sheet's location switch (default `true`) |
 | `default_columns` | int, 2–6 | Grid columns at launch (default 4) |

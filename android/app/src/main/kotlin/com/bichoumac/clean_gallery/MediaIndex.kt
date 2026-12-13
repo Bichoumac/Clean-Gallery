@@ -1,12 +1,15 @@
 package com.bichoumac.clean_gallery
 
 import android.Manifest
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.Cursor
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Size
 import androidx.exifinterface.media.ExifInterface
@@ -84,80 +87,84 @@ class MediaIndex(private val context: Context) {
      * longer exist are left out.
      */
     fun describe(ids: List<Long>): List<Map<String, Any?>> {
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.BUCKET_ID,
-            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.Files.FileColumns.MEDIA_TYPE,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.WIDTH,
-            MediaStore.MediaColumns.HEIGHT,
-            MediaStore.MediaColumns.ORIENTATION,
-            MediaStore.MediaColumns.DATE_TAKEN,
-            MediaStore.MediaColumns.DATE_ADDED,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.DURATION,
-            MediaStore.MediaColumns.IS_FAVORITE,
-            MediaStore.MediaColumns.GENERATION_MODIFIED,
-        )
         val items = ArrayList<Map<String, Any?>>(ids.size)
         // Ids are numbers, inlined to avoid SQLite's limit on bound parameters.
         for (chunk in ids.chunked(CHUNK)) {
             val selection = "$MEDIA_ONLY AND ${MediaStore.MediaColumns._ID} IN " +
                 "(${chunk.joinToString(",")})"
-            resolver.query(uri, projection, selection, null, null)?.use { c ->
-                val id = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                val bucketId = c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
-                val bucketName =
-                    c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
-                val path = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
-                val name = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-                val mime = c.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
-                val type = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
-                val size = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-                val width = c.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
-                val height = c.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
-                val orientation = c.getColumnIndexOrThrow(MediaStore.MediaColumns.ORIENTATION)
-                val taken = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
-                val added = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
-                val modified = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
-                val duration = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
-                val favorite = c.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)
-                val generation =
-                    c.getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)
-                while (c.moveToNext()) {
-                    val rotated = c.getInt(orientation) % 180 != 0
-                    val takenAt = c.getLong(taken)
-                    items.add(
-                        mapOf(
-                            "id" to c.getLong(id).toString(),
-                            "bucketId" to c.getString(bucketId),
-                            "bucketName" to (c.getString(bucketName) ?: ""),
-                            "relativePath" to c.getString(path),
-                            "name" to c.getString(name),
-                            "mimeType" to c.getString(mime),
-                            "video" to
-                                (c.getInt(type) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO),
-                            "size" to c.getLong(size),
-                            "width" to if (rotated) c.getInt(height) else c.getInt(width),
-                            "height" to if (rotated) c.getInt(width) else c.getInt(height),
-                            // Same capture date as photo_manager's createDateTime.
-                            "takenAt" to if (takenAt > 0) takenAt else c.getLong(added) * 1000,
-                            "dateTaken" to takenAt,
-                            "added" to c.getLong(added),
-                            "modified" to c.getLong(modified),
-                            "duration" to c.getLong(duration),
-                            "favorite" to (c.getInt(favorite) == 1),
-                            "revision" to c.getLong(generation),
-                        ),
-                    )
-                }
+            resolver.query(uri, DESCRIBE_PROJECTION, selection, null, null)?.use { c ->
+                readRows(c, items)
             }
         }
         return items
+    }
+
+    /**
+     * The photos and videos in Android's trash, whichever app trashed them
+     * (`QUERY_ARG_MATCH_TRASHED = MATCH_ONLY`), as in [describe] plus
+     * `expires`: `DATE_EXPIRES` in seconds, 0 when unset.
+     */
+    fun trashed(): List<Map<String, Any?>> {
+        val query = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MEDIA_ONLY)
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+        }
+        val items = ArrayList<Map<String, Any?>>()
+        val projection = DESCRIBE_PROJECTION + MediaStore.MediaColumns.DATE_EXPIRES
+        resolver.query(uri, projection, query, null)?.use { c -> readRows(c, items) }
+        return items
+    }
+
+    /** Reads every row of [c] in the [describe] format; adds `expires` if selected. */
+    private fun readRows(c: Cursor, items: MutableList<Map<String, Any?>>) {
+        val id = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+        val bucketId = c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
+        val bucketName =
+            c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+        val path = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+        val name = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+        val mime = c.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
+        val type = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
+        val size = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+        val width = c.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
+        val height = c.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
+        val orientation = c.getColumnIndexOrThrow(MediaStore.MediaColumns.ORIENTATION)
+        val taken = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
+        val added = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+        val modified = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+        val duration = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
+        val favorite = c.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)
+        val generation =
+            c.getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)
+        val expires = c.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
+        while (c.moveToNext()) {
+            val rotated = c.getInt(orientation) % 180 != 0
+            val takenAt = c.getLong(taken)
+            items.add(
+                mapOf(
+                    "id" to c.getLong(id).toString(),
+                    "bucketId" to c.getString(bucketId),
+                    "bucketName" to (c.getString(bucketName) ?: ""),
+                    "relativePath" to c.getString(path),
+                    "name" to c.getString(name),
+                    "mimeType" to c.getString(mime),
+                    "video" to
+                        (c.getInt(type) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO),
+                    "size" to c.getLong(size),
+                    "width" to if (rotated) c.getInt(height) else c.getInt(width),
+                    "height" to if (rotated) c.getInt(width) else c.getInt(height),
+                    // Same capture date as photo_manager's createDateTime.
+                    "takenAt" to if (takenAt > 0) takenAt else c.getLong(added) * 1000,
+                    "dateTaken" to takenAt,
+                    "added" to c.getLong(added),
+                    "modified" to c.getLong(modified),
+                    "duration" to c.getLong(duration),
+                    "favorite" to (c.getInt(favorite) == 1),
+                    "revision" to c.getLong(generation),
+                    "expires" to if (expires >= 0) c.getLong(expires) else null,
+                ),
+            )
+        }
     }
 
     /**
@@ -411,6 +418,27 @@ class MediaIndex(private val context: Context) {
 
         /** Latitude and longitude at the start of an ISO 6709 location. */
         val ISO_6709 = Regex("""^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)""")
+
+        /** Columns read by [describe] and [trashed]. */
+        val DESCRIBE_PROJECTION = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.BUCKET_ID,
+            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.MIME_TYPE,
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.WIDTH,
+            MediaStore.MediaColumns.HEIGHT,
+            MediaStore.MediaColumns.ORIENTATION,
+            MediaStore.MediaColumns.DATE_TAKEN,
+            MediaStore.MediaColumns.DATE_ADDED,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.DURATION,
+            MediaStore.MediaColumns.IS_FAVORITE,
+            MediaStore.MediaColumns.GENERATION_MODIFIED,
+        )
 
         /** Ids per MediaStore query in [describe]. */
         const val CHUNK = 1000

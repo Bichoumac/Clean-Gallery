@@ -32,6 +32,12 @@ class AppSettingsController extends _$AppSettingsController {
     await _repository.write(SettingKeys.trashRetentionDays, '$value');
   }
 
+  /// Sets where "Move to trash" sends items.
+  Future<void> setTrashDestination(TrashDestination destination) async {
+    state = state.copyWith(trashDestination: destination);
+    await _repository.write(SettingKeys.trashDestination, destination.name);
+  }
+
   /// Sets whether sharing removes GPS location by default.
   Future<void> setRemoveGpsOnShare({required bool value}) async {
     state = state.copyWith(removeGpsOnShare: value);

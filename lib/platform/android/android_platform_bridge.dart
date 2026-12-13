@@ -183,6 +183,30 @@ final class AndroidPlatformBridge implements PlatformBridge {
   }
 
   @override
+  Future<bool> trashMedia(List<MediaItem> items, {required bool trash}) async {
+    if (items.isEmpty) return true;
+    final done = await _channel.invokeMethod<bool>('trashMedia', {
+      'items': _encode(items),
+      'trash': trash,
+    });
+    return done ?? false;
+  }
+
+  /// Items in Android's trash, one map each (the keys of [mediaDetails]
+  /// plus `expires`, `DATE_EXPIRES` in seconds, 0 when unset).
+  ///
+  /// Android-only helper used by `AndroidMediaSource.systemTrash`.
+  Future<List<Map<String, Object?>>> systemTrash() async {
+    final list = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'systemTrash',
+    );
+    return [
+      for (final entry in list ?? const <Map<Object?, Object?>>[])
+        entry.cast<String, Object?>(),
+    ];
+  }
+
+  @override
   Future<bool> deletePermanently(List<MediaItem> items) async {
     if (items.isEmpty) return true;
     final done = await _channel.invokeMethod<bool>('deleteMedia', {

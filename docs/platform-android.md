@@ -2,7 +2,7 @@
 
 Android-specific configuration: SDK levels, permissions and the native Kotlin MethodChannel. Everything here is reached from Dart through interfaces in `lib/platform/`, so the rest of the app stays platform-agnostic.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-13 — Issue #28
 
 ## SDK levels
 
@@ -94,6 +94,8 @@ Methods run on a worker thread (`mediaSnapshot`, `mediaDetails`, `mediaMetadata`
 | `contentHashes` | `items`: `List<{id, video, mimeType}>` | `Map<String, String>` (id → SHA-256, lowercase hex) | `permission`, `failed` | Reads each file in full through its Images or Video URI, in 1 MB blocks, on a dedicated thread so it never delays other queries. Unreadable items are left out. Used for exact duplicates ([ADR 0017](decisions/0017-exact-duplicates-sha256.md)). |
 | `grayThumbnails` | `ids`: `List<String>` (photos), `side`: `int` (256; 128 until M5) | `Map<String, {width, height, pixels}>`, `pixels` one brightness byte per pixel, row by row | `permission`, `failed` | `ContentResolver.loadThumbnail` at most `side` × `side`, converted to luma (`0.299 R + 0.587 G + 0.114 B`). Started from the hashing thread, after any `contentHashes` call; four threads render the batch. Photos whose thumbnail fails for any reason are left out, the others are returned. Used for similar photos and blurry photos ([ADR 0018](decisions/0018-perceptual-hashes-from-thumbnails.md), [ADR 0020](decisions/0020-blur-and-brightness-with-the-hashes.md)). |
 | `setFavorite` | `items`: `List<{id, video, mimeType}>`, `favorite`: `bool` | `bool`: applied (`false` if declined) | `busy` (another request open), `request_failed` | `MediaStore.createFavoriteRequest` for the whole batch, launched with `startIntentSenderForResult`; the result arrives in `onActivityResult`. Implemented in [MediaActions.kt](../android/app/src/main/kotlin/com/bichoumac/clean_gallery/MediaActions.kt). |
+| `trashMedia` | `items`: `List<{id, video, mimeType}>`, `trash`: `bool` | `bool`: applied (`false` if declined) | `busy`, `request_failed`, `too_many` (over 2,000 items) | `MediaStore.createTrashRequest(resolver, uris, trash)` for the whole batch: one system confirmation, none with "Media management" on Android 12+. Dart sends at most 1,000 items per call. Used by `MediaActions.trash` and restore when the setting is Android's trash ([ADR 0037](decisions/0037-use-the-system-trash.md)). |
+| `systemTrash` | none | `List<map>` as `mediaDetails` plus `expires` (`DATE_EXPIRES`, seconds) | `permission`, `failed` | Query with `QUERY_ARG_MATCH_TRASHED = MATCH_ONLY` on photos and videos: everything in Android's trash, whichever app trashed it. |
 | `deleteMedia` | `items`: `List<{id, video, mimeType}>` | `bool`: deleted (`false` if declined) | `busy`, `request_failed` | `MediaStore.createDeleteRequest` for the whole batch: one system confirmation, none with "Media management". Only the trash calls it. |
 | `share` | `items`: `List<{id, video, mimeType}>`, `removeLocation`: `bool` | `null` once the share sheet is open | `share_failed` | MediaStore URIs, or copies without GPS for photos when `removeLocation` ([sharing.md](features/sharing.md)). |
 | `setKeepScreenOn` | `on`: `bool` | `null` | none | `FLAG_KEEP_SCREEN_ON` on the window, during slideshows. |

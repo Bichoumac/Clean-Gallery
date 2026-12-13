@@ -231,6 +231,9 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      // The longer retention help text moved it to the screen's edge.
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
       await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(
