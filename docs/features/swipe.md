@@ -2,7 +2,7 @@
 
 Sort photos one at a time: swipe left to move a photo to the trash, right to keep it. Opened from the Stats tab.
 
-Last updated: 2026-12-13 — Issue #41
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 

@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-13 — Issue #41
+Last updated: 2026-12-13 — Issue #28
 
 ## Milestones
 
@@ -574,8 +574,8 @@ Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), f
 
 Refs [issue #28](https://github.com/Bichoumac/Clean-Gallery/issues/28), [ADR 0037](decisions/0037-use-the-system-trash.md) amendment of 2026-12-13. Branch `feat/default-android-trash`.
 
-- **Done**: the default trash destination is Android's trash (`AppSettings`, and a database without `trash_destination`); a stored choice is kept. The setting was hidden in every release, so every user who updates switches to Android's trash (owner's decision); items already in the app trash stay there and are still purged on its own retention. The owner confirmed the Samsung and Xiaomi device checks on 2026-12-13, so `systemTrashEnabled` is `true` and *Settings → Trash → Move deleted items to* is shown. `trashDestinationInUseProvider` still returns the app trash if the flag is `false`.
-- **Tests**: `pumpTestApp` sets the app trash explicitly for the tests written for it; new tests for a database with no stored value (Android's with the flag on, the app trash with the flag off) and a kept stored choice in `system_trash_test.dart`; the flag test asserts `true`; the Settings test asserts the row is shown. Docs and the privacy policy updated.
+- **Done**: the default trash destination is Android's trash (`AppSettings`, and a database without `trash_destination`); a stored choice is kept. **A new install gets Android's trash; an updated install keeps Clean Gallery's trash** (owner's decision): at the first load of the settings, `loadAppSettings` stores `app` when the database already has a `settings` or `assets` row, `system` when it is empty. The owner confirmed the Samsung and Xiaomi device checks on 2026-12-13, so `systemTrashEnabled` is `true` and *Settings → Trash → Move deleted items to* is shown. `trashDestinationInUseProvider` still returns the app trash if the flag is `false`.
+- **Tests**: `pumpTestApp` sets the app trash explicitly for the tests written for it; new tests in `app_settings_test.dart` (empty database: Android's; existing database with a settings row or index rows: the app trash, stored; a stored value kept; decided once) and in `system_trash_test.dart` (flag on or off, kept stored choice); the flag test asserts `true`; the Settings test asserts the row is shown. Docs and the privacy policy updated.
 - **Not verified**: per-step results of the device checks (the owner confirmed them without details).
 
 ## Issue #41: follow-ups of the viewer strip and the trash

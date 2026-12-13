@@ -2,7 +2,7 @@
 
 Full-screen photo and video viewer, opened from any grid.
 
-Last updated: 2026-12-13 — Issue #41
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 

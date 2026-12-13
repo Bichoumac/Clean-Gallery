@@ -2,7 +2,7 @@
 
 Every documentation file in the repository, with a one-line description. Start with [progress.md](progress.md) to see where the project stands.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-13 — Issue #28
 
 ## Project
 

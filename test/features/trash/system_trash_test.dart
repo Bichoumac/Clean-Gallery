@@ -81,7 +81,7 @@ void main() {
     expect(find.byType(TrashScreen), findsOneWidget);
   }
 
-  testApp('the default setting keeps the app trash and never asks Android', (
+  testApp('with the app trash chosen, a trash never asks Android', (
     tester,
   ) async {
     final db = inMemoryDatabase();

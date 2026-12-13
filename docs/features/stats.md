@@ -2,7 +2,7 @@
 
 The Stats tab: the storage dashboard. How much space the photos and videos take, how much cleaning could free, and that space by category.
 
-Last updated: 2026-11-05 — Milestone M11
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 

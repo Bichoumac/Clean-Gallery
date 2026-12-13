@@ -2,7 +2,7 @@
 
 Lists of items worth cleaning, opened from the Stats tab: **old screenshots**, **large videos** and **blurry photos**. Each is a timeline with selection and batch move to the trash.
 
-Last updated: 2026-10-27 — Milestone M5
+Last updated: 2026-12-13 — Issue #28
 
 ## Purpose
 

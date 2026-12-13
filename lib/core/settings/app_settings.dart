@@ -45,9 +45,10 @@ enum TrashDestination {
 /// Whether Android's trash can be chosen at all (issue #28, ADR 0037).
 ///
 /// `true` since 2026-12-13, once the owner confirmed the Samsung and Xiaomi
-/// device checks: the "Move deleted items to" setting is shown and a fresh
-/// install sends deletes to Android's trash. `false` would hide the setting
-/// and keep every delete in Clean Gallery's trash, whatever is stored.
+/// device checks: the "Move deleted items to" setting is shown. A new install
+/// gets Android's trash; an updating user keeps Clean Gallery's trash (see
+/// `SettingsRepository.loadAppSettings`). `false` would hide the setting and
+/// keep every delete in Clean Gallery's trash, whatever is stored.
 const systemTrashEnabled = true;
 
 /// How often memories are offered, in Settings.

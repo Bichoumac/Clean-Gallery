@@ -1,7 +1,10 @@
 import 'package:clean_gallery/analysis/similarity.dart';
+import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/settings_repository.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/domain/album.dart';
+import 'package:clean_gallery/domain/enums.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fakes.dart';
@@ -15,6 +18,82 @@ void main() {
     expect(settings.trashRetentionDays, 30);
     expect(settings.removeGpsOnShare, isTrue);
     expect(settings.defaultColumns, 4);
+  });
+
+  group('the trash destination of the first load (ADR 0037)', () {
+    test('an empty database, a new install, defaults to Android', () async {
+      final db = inMemoryDatabase();
+      addTearDown(db.close);
+      final repository = SettingsRepository(db);
+      final settings = await repository.loadAppSettings();
+      expect(settings.trashDestination, TrashDestination.system);
+      expect(await repository.read(SettingKeys.trashDestination), 'system');
+    });
+
+    test('an existing database with a settings row keeps the app trash, '
+        'and the value is stored', () async {
+      final db = inMemoryDatabase();
+      addTearDown(db.close);
+      final repository = SettingsRepository(db);
+      // What an earlier version left: the onboarding marker.
+      await repository.writeBool(SettingKeys.onboardingCompleted, value: true);
+      final settings = await repository.loadAppSettings();
+      expect(settings.trashDestination, TrashDestination.app);
+      expect(await repository.read(SettingKeys.trashDestination), 'app');
+    });
+
+    test('an existing database with only media index rows keeps the app '
+        'trash', () async {
+      final db = inMemoryDatabase();
+      addTearDown(db.close);
+      await db
+          .into(db.assets)
+          .insert(
+            AssetsCompanion.insert(
+              id: const Value(1),
+              folder: 'Camera',
+              relativePath: 'DCIM/Camera/',
+              fileName: 'IMG_1.jpg',
+              mimeType: 'image/jpeg',
+              kind: MediaKind.photo,
+              sizeBytes: 1000,
+              width: 4000,
+              height: 3000,
+              modifiedAt: DateTime(2026),
+              takenAt: DateTime(2026),
+            ),
+          );
+      final settings = await SettingsRepository(db).loadAppSettings();
+      expect(settings.trashDestination, TrashDestination.app);
+    });
+
+    test('a stored value is kept, system or app', () async {
+      for (final stored in ['system', 'app']) {
+        final db = inMemoryDatabase();
+        addTearDown(db.close);
+        final repository = SettingsRepository(db);
+        await repository.write(SettingKeys.trashDestination, stored);
+        await repository.writeBool(
+          SettingKeys.onboardingCompleted,
+          value: true,
+        );
+        final settings = await repository.loadAppSettings();
+        expect(settings.trashDestination.name, stored);
+        expect(await repository.read(SettingKeys.trashDestination), stored);
+      }
+    });
+
+    test('the decision is made once: later loads keep it', () async {
+      final db = inMemoryDatabase();
+      addTearDown(db.close);
+      final repository = SettingsRepository(db);
+      await repository.loadAppSettings(); // new install: system
+      await repository.writeBool(SettingKeys.onboardingCompleted, value: true);
+      expect(
+        (await repository.loadAppSettings()).trashDestination,
+        TrashDestination.system,
+      );
+    });
   });
 
   test('stored values are read back', () async {

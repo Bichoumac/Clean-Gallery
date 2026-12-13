@@ -48,7 +48,7 @@ enum SwipeAction {
   /// Kept in the library.
   keep,
 
-  /// Moved to the app trash.
+  /// Moved to the trash chosen in Settings.
   trash,
 
   /// Marked as a favorite.
