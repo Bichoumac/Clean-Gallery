@@ -592,8 +592,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                               // one is looked up.
                               if (!inStrip) {
                                 _group = null;
-                                // A reload started before the swipe is stale.
+                                // A reload started before the swipe is stale,
+                                // and so is the group a removal left behind.
                                 _lookupGen++;
+                                _keepMarks = false;
+                                _manualId = null;
                               }
                             });
                             unawaited(_precacheNeighbors(items, i));

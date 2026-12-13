@@ -1014,10 +1014,13 @@ void main() {
     await tester.pump();
     await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
     await tester.pumpAndSettle();
+    // The read ends first, while the groups are still held.
     gated.gate!.complete();
-    gated.groupsGate!.complete();
     await tester.pumpAndSettle();
     expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
   });
 
   testApp('a groups read that fails does not bring a deleted group back', (
@@ -1035,6 +1038,29 @@ void main() {
     await tester.drag(find.byType(PageView), const Offset(-400, 0));
     await tester.pumpAndSettle();
     expect(strip(tester), isNull, reason: 'no stale group on photo 2');
+  });
+
+  testApp('an Undo after a failed read and a swipe shows no old strip', (
+    tester,
+  ) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await openFromGrid(tester, 0);
+    gated.failGroups = true;
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    // Photo 2, then photo 3: in no group.
+    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    // The groups can be read again; the removal is undone.
+    gated.failGroups = false;
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 3 is in no group');
   });
 
   testApp('a trashed photo that left the group is not added back', (
