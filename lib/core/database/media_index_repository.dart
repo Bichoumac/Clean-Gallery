@@ -518,7 +518,7 @@ base class MediaIndexRepository {
   /// that exists with few photos outside the trash.
   Future<({List<MediaItem> visible, Set<String> members})?> manualGroupMembers(
     int groupId,
-  ) async {
+  ) => _db.transaction(() async {
     final row = await (_db.select(
       _db.manualGroups,
     )..where((t) => t.id.equals(-groupId))).getSingleOrNull();
@@ -535,7 +535,7 @@ base class MediaIndexRepository {
       visible: shown.firstOrNull?.items ?? const <MediaItem>[],
       members: {for (final m in members) '${m.assetId}'},
     );
-  }
+  });
 
   /// The manual groups among the items of [selection], see
   /// [duplicateGroups]; only the one with the id [only] when given.

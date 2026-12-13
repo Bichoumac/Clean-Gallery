@@ -979,6 +979,86 @@ void main() {
     expect(strip(tester)!.onUndo, isNotNull);
   });
 
+  testApp('a reload running before a swipe does not show on the new photo', (
+    tester,
+  ) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await openFromGrid(tester, 1); // photo 2
+    gated.groupsGate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 3 is in no group');
+  });
+
+  testApp('a reload of a group that stays does not show after a swipe', (
+    tester,
+  ) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openFromGrid(tester, 2); // photo 3
+    gated
+      ..gate = Completer<void>()
+      ..groupsGate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    gated.gate!.complete();
+    gated.groupsGate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+  });
+
+  testApp('a groups read that fails does not bring a deleted group back', (
+    tester,
+  ) async {
+    final gated = await pumpGated(tester);
+    await createGroups(tester, [
+      ['1', '2'],
+    ]);
+    await openFromGrid(tester, 0);
+    gated.failGroups = true;
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'no stale group on photo 2');
+  });
+
+  testApp('a trashed photo that left the group is not added back', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    final ids = await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openFromGrid(tester, 0);
+    strip(tester)!.onOpen(inStrip(tester, '3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.group.items, hasLength(3));
+
+    // Photo 3 leaves the group (another screen) while it is in the trash:
+    // the row stays, and the strip must not list it any more.
+    final repository = containerOf(tester).read(manualGroupRepositoryProvider);
+    await tester.runAsync(() => repository.removeItem(ids.single, 3));
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.group.items.map((i) => i.id).toSet(), {'1', '2'});
+  });
+
   testApp('a swipe while the groups recompute does not show a deleted group', (
     tester,
   ) async {
@@ -1012,9 +1092,13 @@ final class _GatedIndex extends MediaIndexRepository {
   /// While set, [duplicateGroups] waits for it.
   Completer<void>? groupsGate;
 
+  /// Whether [duplicateGroups] fails.
+  bool failGroups = false;
+
   @override
   Future<List<DuplicateGroup>> duplicateGroups(MediaSelection selection) async {
     await groupsGate?.future;
+    if (failGroups) throw StateError('groups cannot be read');
     return await super.duplicateGroups(selection);
   }
 

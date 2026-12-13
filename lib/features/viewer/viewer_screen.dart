@@ -309,7 +309,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     try {
       await ref.read(libraryGroupsByItemProvider.future);
     } on Object {
-      // Look up with what there is.
+      // The groups cannot be read: no strip rather than a stale group (the
+      // lookup waits for them, see the build).
     }
     if (!mounted || gen != _lookupGen) return;
     setState(() {
@@ -418,7 +419,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     // While the groups are recomputed their old value is stale (a group
     // just deleted would come back): look up when the new ones arrive.
     final groupsState = ref.watch(libraryGroupsByItemProvider);
-    final groups = groupsState.isLoading ? null : groupsState.value;
+    // (After an error `value` is the previous, stale value too.)
+    final groups = groupsState.isLoading || groupsState.hasError
+        ? null
+        : groupsState.value;
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];
       _group = groups[current.id];
@@ -586,7 +590,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                               _groupFor = inStrip ? items[i].id : null;
                               // Not the previous photo's group while the new
                               // one is looked up.
-                              if (!inStrip) _group = null;
+                              if (!inStrip) {
+                                _group = null;
+                                // A reload started before the swipe is stale.
+                                _lookupGen++;
+                              }
                             });
                             unawaited(_precacheNeighbors(items, i));
                           },
