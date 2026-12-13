@@ -1,8 +1,11 @@
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
+import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
+import 'package:clean_gallery/features/viewer/zoomable_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fakes.dart';
@@ -99,13 +102,17 @@ void main() {
     expect(find.bySemanticsLabel('Keep'), findsNWidgets(2));
   });
 
-  /// Taps the photo, which hides or shows the controls (it waits for a
-  /// double tap before it takes the tap for a single one).
-  Future<void> tapPhoto(WidgetTester tester) async {
-    await tester.tapAt(tester.getCenter(find.byType(PageView)));
+  /// Taps [position], which on the photo hides or shows the controls (the
+  /// photo waits for a double tap before it takes the tap for a single one).
+  Future<void> tapAtPoint(WidgetTester tester, Offset position) async {
+    await tester.tapAt(position);
     await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
   }
+
+  /// Taps the photo, which hides or shows the controls.
+  Future<void> tapPhoto(WidgetTester tester) =>
+      tapAtPoint(tester, tester.getCenter(find.byType(PageView)));
 
   final actionButtons = find.descendant(
     of: find.byKey(viewerActionBarKey),
@@ -115,6 +122,35 @@ void main() {
     of: find.byType(GroupStrip),
     matching: find.byType(Image),
   );
+  Finder trashedThumb() =>
+      find.bySemanticsLabel('in the trash, tap to restore');
+
+  /// Largest scale of the photo's transform: above 1 when zoomed.
+  double photoScale(WidgetTester tester) => tester
+      .widgetList<Transform>(
+        find.descendant(
+          of: find.byType(ZoomableImage),
+          matching: find.byType(Transform),
+        ),
+      )
+      .map((t) => t.transform.getMaxScaleOnAxis())
+      .reduce((a, b) => a > b ? a : b);
+
+  /// Opens the viewer on the first photo and puts it in clean mode, and
+  /// returns where the action bar and the Keep button were.
+  Future<({Rect bar, Rect keep, Rect strip})> openClean(
+    WidgetTester tester,
+    FakeMediaSource media,
+  ) async {
+    await pumpTestApp(tester, media: media);
+    await openPhoto(tester, 0);
+    final bar = tester.getRect(find.byKey(viewerActionBarKey));
+    final keep = tester.getRect(find.text('Keep'));
+    final strip = tester.getRect(find.byType(GroupStrip));
+    await tapPhoto(tester);
+    expect(actionButtons.hitTestable(), findsNothing);
+    return (bar: bar, keep: keep, strip: strip);
+  }
 
   testApp('clean mode keeps only the strip thumbnails, tappable', (
     tester,
@@ -177,5 +213,209 @@ void main() {
     await tapPhoto(tester);
     expect(find.byType(GroupStrip), findsNothing);
     expect(actionButtons.hitTestable(), findsNothing);
+  });
+
+  testApp('clean mode: a tap where the action bar was shows the controls', (
+    tester,
+  ) async {
+    final where = await openClean(tester, source());
+    await tapAtPoint(tester, where.bar.center);
+    expect(actionButtons.hitTestable(), findsWidgets);
+  });
+
+  testApp('clean mode: a tap where Keep was shows the controls', (
+    tester,
+  ) async {
+    final where = await openClean(tester, source());
+    await tapAtPoint(tester, where.keep.center);
+    expect(actionButtons.hitTestable(), findsWidgets);
+    expect(find.text('Keep').hitTestable(), findsOneWidget);
+  });
+
+  testApp('clean mode: a swipe starting in the bar area turns the page', (
+    tester,
+  ) async {
+    final where = await openClean(tester, source());
+    expect(shownName(tester), 'IMG_1.jpg');
+    await tester.dragFrom(where.bar.center, const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_2.jpg');
+    expect(actionButtons.hitTestable(), findsNothing);
+  });
+
+  testApp('clean mode: a double tap in the bar area zooms the photo', (
+    tester,
+  ) async {
+    final where = await openClean(tester, source());
+    expect(photoScale(tester), closeTo(1, 0.01));
+    await tester.tapAt(where.bar.center);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(where.bar.center);
+    await tester.pumpAndSettle();
+    expect(photoScale(tester), greaterThan(1.5));
+  });
+
+  testApp('landscape, clean mode: a tap at the top of the bottom band shows '
+      'the controls', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    await tapPhoto(tester);
+    // Turn to 800 × 360 dp: the strip and the bar take most of the height.
+    tester.view
+      ..physicalSize = const Size(2400, 1080)
+      ..devicePixelRatio = 3;
+    await tester.pumpAndSettle();
+    final strip = tester.getRect(find.byType(GroupStrip));
+    expect(strip.top, lessThan(120));
+    expect(actionButtons.hitTestable(), findsNothing);
+    await tapAtPoint(tester, Offset(strip.center.dx, strip.top + 4));
+    expect(actionButtons.hitTestable(), findsWidgets);
+  });
+
+  testApp('clean mode hides the controls from the semantics tree', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    // The semantics tree itself (the grid below has its own labels, so
+    // look for the viewer's controls by their wording).
+    final controls = find.semantics.byLabel(
+      RegExp('^(Keep|Trash|Share|Favorite|Edit|Undo|2 duplicates)'),
+    );
+    expect(controls, findsWidgets);
+
+    await tapPhoto(tester);
+    expect(controls, findsNothing);
+    // The thumbnails, with their labels, stay.
+    expect(find.bySemanticsLabel('Best'), findsOneWidget);
+
+    await tapPhoto(tester);
+    expect(controls, findsWidgets);
+    handle.dispose();
+  });
+
+  testApp('clean mode fades the rows and the bar, not the thumbnails', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    double opacity(Finder of) => tester
+        .widgetList<AnimatedOpacity>(
+          find.ancestor(of: of, matching: find.byType(AnimatedOpacity)),
+        )
+        .map((a) => a.opacity)
+        .reduce((a, b) => a < b ? a : b);
+    expect(opacity(find.text('Keep')), 1);
+    expect(opacity(thumbnails.first), 1);
+
+    await tapPhoto(tester);
+    expect(opacity(find.text('Keep')), 0);
+    expect(opacity(find.text('2 duplicates · tap to compare')), 0);
+    expect(opacity(find.byKey(viewerActionBarKey)), 0);
+    expect(opacity(thumbnails.first), 1);
+    expect(opacity(thumbnails.last), 1);
+  });
+
+  testApp('clean mode: a trashed thumbnail is not restored by a tap', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_3.jpg');
+    expect(trashedThumb(), findsOneWidget);
+
+    await tapPhoto(tester);
+    await tester.tap(trashedThumb());
+    await tester.pumpAndSettle();
+    // Still dimmed, nothing restored, nothing shown, still clean.
+    expect(trashedThumb(), findsOneWidget);
+    expect(shownName(tester), 'IMG_3.jpg');
+    expect(actionButtons.hitTestable(), findsNothing);
+
+    // With the controls back, the same tap restores it.
+    await tapPhoto(tester);
+    await tester.tap(trashedThumb());
+    await tester.pumpAndSettle();
+    expect(trashedThumb(), findsNothing);
+  });
+
+  testApp('clean mode: a group of three switches between its photos', (
+    tester,
+  ) async {
+    final media = FakeMediaSource(
+      items: [
+        testItem(1, takenAt: now, sizeBytes: 2000),
+        testItem(2, takenAt: now.subtract(const Duration(minutes: 1))),
+        testItem(
+          3,
+          takenAt: now.subtract(const Duration(minutes: 2)),
+          sizeBytes: 2000,
+        ),
+        testItem(4, takenAt: now.subtract(const Duration(minutes: 3))),
+        testItem(
+          5,
+          takenAt: now.subtract(const Duration(minutes: 4)),
+          sizeBytes: 2000,
+        ),
+      ],
+    );
+    media.hashes
+      ..['1'] = 'same'
+      ..['3'] = 'same'
+      ..['5'] = 'same';
+    await openClean(tester, media);
+    expect(thumbnails, findsNWidgets(3));
+    final seen = <String>{};
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(thumbnails.at(i));
+      await tester.pumpAndSettle();
+      seen.add(shownName(tester));
+      expect(thumbnails.hitTestable(), findsNWidgets(3));
+      expect(actionButtons.hitTestable(), findsNothing);
+    }
+    expect(seen, {'IMG_1.jpg', 'IMG_3.jpg', 'IMG_5.jpg'});
+  });
+
+  testApp('clean mode: a manual group switches between its photos', (
+    tester,
+  ) async {
+    final media = FakeMediaSource(
+      items: [
+        for (var id = 1; id <= 5; id++)
+          testItem(
+            id,
+            takenAt: now.subtract(Duration(minutes: id)),
+            sizeBytes: id,
+          ),
+      ],
+    );
+    await pumpTestApp(tester, media: media);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp).first),
+    );
+    await tester.runAsync(
+      () =>
+          container.read(manualGroupRepositoryProvider).create(['1', '3', '5']),
+    );
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(find.byTooltip('Remove from group').hitTestable(), findsOneWidget);
+
+    await tapPhoto(tester);
+    expect(find.byTooltip('Remove from group').hitTestable(), findsNothing);
+    expect(thumbnails.hitTestable(), findsNWidgets(3));
+    final seen = <String>{};
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(thumbnails.at(i));
+      await tester.pumpAndSettle();
+      seen.add(shownName(tester));
+      expect(thumbnails.hitTestable(), findsNWidgets(3));
+      expect(actionButtons.hitTestable(), findsNothing);
+    }
+    expect(seen, {'IMG_1.jpg', 'IMG_3.jpg', 'IMG_5.jpg'});
   });
 }

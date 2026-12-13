@@ -26,7 +26,7 @@ Last updated: 2026-12-13 — Issue #25
 | — | Issue #19 (sliders, similar photo tolerance, duplicate period) and blurry thumbnails | Merged into `main` (PR #21, 2026-11-11); **1.1.0 released** the same day, see [below](#issue-19-and-blurry-thumbnails) |
 | — | Issue #23 (Undo snackbar over the viewer's action bar) | Branch `fix/issue-23-undo-snackbar-above-action-bar`, PR #29, see [below](#issue-23-undo-snackbar-and-the-viewers-bottom-bar) |
 | — | Issue #24 (manual duplicate groups: create, add, merge) | Branch `feat/issue-24-manual-groups`, PR #32, see [below](#issue-24-manual-duplicate-groups) |
-| — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, see [below](#issue-25-group-thumbnails-in-clean-mode) |
+| — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, PR #33, see [below](#issue-25-group-thumbnails-in-clean-mode) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
 M8 to M10 were added at the product owner's request on 2026-11-01; monetization and polish moved from M8 and M9.
@@ -72,11 +72,11 @@ Reported on 2026-12-12 ([issue #24](https://github.com/Bichoumac/Clean-Gallery/i
 
 ## Issue #25: group thumbnails in clean mode
 
-Reported in [issue #25](https://github.com/Bichoumac/Clean-Gallery/issues/25). Branch `feat/issue-25-group-thumbnails-clean-mode`.
+Reported in [issue #25](https://github.com/Bichoumac/Clean-Gallery/issues/25). Branch `feat/issue-25-group-thumbnails-clean-mode`, PR #33.
 
 - **Done**: with the controls hidden (clean mode, tap on the photo), the viewer's group strip keeps its thumbnails, so the user can switch between a group's photos almost full screen. Tapping a thumbnail switches the photo. Swiping still moves through the grid, not through the group ([features/viewer.md](features/viewer.md#group-strip)).
-- **Decision**: Keep, Trash, Undo and Remove from group stay hidden in clean mode; the issue only asks for the thumbnails.
-- **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (thumbnails stay and are tappable in clean mode, a tap on one switches the photo and keeps clean mode, the tap on the photo toggles the controls, no strip outside a group) and [viewer_video_test.dart](../test/features/viewer/viewer_video_test.dart) (a video of a group: no strip, controls hidden) ([testing.md](testing.md#current-coverage)). On a device: not yet checked.
+- **Decision**: Keep, Trash, Undo and Remove from group stay hidden in clean mode; the issue only asks for the thumbnails. A trashed thumbnail does nothing when tapped in clean mode (no silent restore). Review fix: the gradients behind the strip and the bar no longer take taps in clean mode, so a tap, a double tap or a swipe where the bar was reaches the photo; the band stays darkened.
+- **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (thumbnails stay and are tappable in clean mode, a tap on one switches the photo and keeps clean mode, the tap on the photo toggles the controls, no strip outside a group, taps, swipe and double tap through the band where the bar was, in portrait and landscape, semantics and opacity of the hidden rows, a trashed thumbnail not restored, a group of three and a manual group) and [viewer_video_test.dart](../test/features/viewer/viewer_video_test.dart) (a video that is in a group: no strip, controls hidden) ([testing.md](testing.md#current-coverage)). On a device: not yet checked.
 
 ## M12 — Polish and release preparation
 

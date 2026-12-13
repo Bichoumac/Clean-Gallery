@@ -1,9 +1,11 @@
+import 'package:clean_gallery/core/media/duplicates.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 // A fake player platform: no other way to give the viewer a ready video.
 // ignore: depend_on_referenced_packages
@@ -117,16 +119,43 @@ void main() {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _FakeVideoPlatform();
     addTearDown(() => VideoPlayerPlatform.instance = previous);
+    final now = DateTime.now();
+    // Videos 1 and 3 are identical copies; 2, unrelated, keeps them apart
+    // in the grid.
     final media = _VideoSource(
       items: [
-        testItem(1, duration: const Duration(minutes: 1)),
-        testItem(2, duration: const Duration(minutes: 1)),
+        testItem(
+          1,
+          takenAt: now,
+          sizeBytes: 2000,
+          duration: const Duration(minutes: 1),
+        ),
+        testItem(
+          2,
+          takenAt: now.subtract(const Duration(minutes: 1)),
+          duration: const Duration(minutes: 1),
+        ),
+        testItem(
+          3,
+          takenAt: now.subtract(const Duration(minutes: 2)),
+          sizeBytes: 2000,
+          duration: const Duration(minutes: 1),
+        ),
       ],
     );
     media.hashes
       ..['1'] = 'same'
-      ..['2'] = 'same';
+      ..['3'] = 'same';
     await pumpTestApp(tester, media: media);
+    // The videos do form a group, so a strip could show.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp).first),
+    );
+    final groups = (await tester.runAsync(
+      () => container.read(libraryGroupsByItemProvider.future),
+    ))!;
+    expect(groups['1']?.items.map((i) => i.id), unorderedEquals(['1', '3']));
+
     await tester.tap(find.byIcon(Icons.smart_display_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(MediaThumbnail).first);

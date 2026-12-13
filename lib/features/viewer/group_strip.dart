@@ -81,113 +81,135 @@ class GroupStrip extends ConsumerWidget {
     final source = ref.watch(mediaSourceProvider);
     final onUndo = this.onUndo;
 
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Colors.black87, Colors.transparent],
-        ),
-      ),
-      // The viewer's action bar below takes the system bar's room.
-      child: Padding(
-        padding: const EdgeInsets.only(top: 32, bottom: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _FadesInCleanMode(
-              visible: controlsVisible,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  l10n.viewerGroupTitle(group.items.length),
-                  style: textTheme.labelLarge?.copyWith(color: Colors.white70),
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        // The gradient is a layer of its own, so that it stops taking taps
+        // in clean mode (the photo behind gets them). It stays drawn.
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !controlsVisible,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Colors.black87, Colors.transparent],
                 ),
               ),
             ),
-            SizedBox(
-              height: _thumbSide + 20,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: group.items.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final item = group.items[i];
-                  final isTrashed = trashed.contains(item.id);
-                  final selected = item.id == current;
-                  return _Thumb(
-                    image: source.thumbnail(item, size: 192),
-                    selected: selected,
-                    best: item.id == group.best.id,
-                    kept: kept.contains(item.id),
-                    trashed: isTrashed,
-                    label: [
-                      if (item.id == group.best.id) l10n.duplicatesBest,
-                      if (kept.contains(item.id)) l10n.swipeKeep,
-                      if (isTrashed) l10n.viewerGroupTrashed,
-                    ].join(', '),
-                    onTap: () => isTrashed ? onRestore(item) : onOpen(item),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-            _FadesInCleanMode(
-              visible: controlsVisible,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    if (onUndo != null) ...[
-                      IconButton.filledTonal(
-                        tooltip: l10n.actionUndo,
-                        onPressed: onUndo,
-                        icon: const Icon(Icons.undo_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    if (onRemove != null) ...[
-                      IconButton.filledTonal(
-                        tooltip: l10n.duplicatesRemoveFromGroup,
-                        onPressed: onRemove,
-                        icon: const Icon(Icons.link_off_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white54),
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        onPressed: onTrash,
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        label: Text(l10n.viewerGroupTrash),
-                      ),
+          ),
+        ),
+        // The viewer's action bar below takes the system bar's room.
+        Padding(
+          padding: const EdgeInsets.only(top: 32, bottom: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _FadesInCleanMode(
+                visible: controlsVisible,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    l10n.viewerGroupTitle(group.items.length),
+                    style: textTheme.labelLarge?.copyWith(
+                      color: Colors.white70,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          backgroundColor: colors.primary,
-                          foregroundColor: colors.onPrimary,
-                        ),
-                        onPressed: onKeep,
-                        icon: const Icon(Icons.check_rounded),
-                        label: Text(l10n.swipeKeep),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+              SizedBox(
+                height: _thumbSide + 20,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: group.items.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final item = group.items[i];
+                    final isTrashed = trashed.contains(item.id);
+                    final selected = item.id == current;
+                    return _Thumb(
+                      image: source.thumbnail(item, size: 192),
+                      selected: selected,
+                      best: item.id == group.best.id,
+                      kept: kept.contains(item.id),
+                      trashed: isTrashed,
+                      label: [
+                        if (item.id == group.best.id) l10n.duplicatesBest,
+                        if (kept.contains(item.id)) l10n.swipeKeep,
+                        if (isTrashed) l10n.viewerGroupTrashed,
+                      ].join(', '),
+                      // In clean mode a trashed thumbnail stays dimmed but
+                      // restores nothing: Undo is hidden there too.
+                      onTap: () {
+                        if (!isTrashed) {
+                          onOpen(item);
+                        } else if (controlsVisible) {
+                          onRestore(item);
+                        }
+                      },
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              _FadesInCleanMode(
+                visible: controlsVisible,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      if (onUndo != null) ...[
+                        IconButton.filledTonal(
+                          tooltip: l10n.actionUndo,
+                          onPressed: onUndo,
+                          icon: const Icon(Icons.undo_rounded),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (onRemove != null) ...[
+                        IconButton.filledTonal(
+                          tooltip: l10n.duplicatesRemoveFromGroup,
+                          onPressed: onRemove,
+                          icon: const Icon(Icons.link_off_rounded),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white54),
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          onPressed: onTrash,
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          label: Text(l10n.viewerGroupTrash),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            backgroundColor: colors.primary,
+                            foregroundColor: colors.onPrimary,
+                          ),
+                          onPressed: onKeep,
+                          icon: const Icon(Icons.check_rounded),
+                          label: Text(l10n.swipeKeep),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -12,7 +12,7 @@ Last updated: 2026-12-13 — Issue #25
 
 ### Changed
 
-- **Group thumbnails stay in the viewer's clean mode** ([issue #25](https://github.com/Bichoumac/Clean-Gallery/issues/25)): tapping a photo hid the whole group strip, so the user could not switch between the photos of its group. The strip's thumbnails now stay on screen in clean mode, and a tap on one shows that photo; Keep, Trash, Undo and Remove from group stay hidden until the controls come back.
+- **Group thumbnails stay in the viewer's clean mode** ([issue #25](https://github.com/Bichoumac/Clean-Gallery/issues/25)): tapping a photo hid the whole group strip, so the user could not switch between the photos of its group. The strip's thumbnails now stay on screen in clean mode, and a tap on one shows that photo; Keep, Trash, Undo and Remove from group stay hidden until the controls come back; a tap on the band where the bar was reaches the photo.
 
 ### Fixed
 

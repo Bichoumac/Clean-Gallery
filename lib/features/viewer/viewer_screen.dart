@@ -500,60 +500,79 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                       child: AnimatedOpacity(
                         opacity: _controlsVisible || stripShown ? 1 : 0,
                         duration: AppMotion.of(context, AppMotion.standard),
-                        child: DecoratedBox(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                              colors: [Colors.black54, Colors.transparent],
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Not over a video's playback controls.
-                              if (group != null && shown != null && stripShown)
-                                GroupStrip(
-                                  controlsVisible: _controlsVisible,
-                                  group: group,
-                                  current: inGroup ? shown.id : '',
-                                  kept: _activeKept,
-                                  trashed: _activeTrashed,
-                                  onOpen: (item) => _open(item, items),
-                                  onRestore: (item) =>
-                                      unawaited(_restore(item)),
-                                  onKeep: inGroup
-                                      ? () => _keep(shown, items)
-                                      : null,
-                                  onTrash: inGroup
-                                      ? () => unawaited(_trash(shown))
-                                      : null,
-                                  onRemove: inGroup && group.isManual
-                                      ? () => unawaited(
-                                          _removeFromGroup(group, shown),
-                                        )
-                                      : null,
-                                  onUndo: !_ownMarks || _trashLog.isEmpty
-                                      ? null
-                                      : () =>
-                                            unawaited(_restore(_trashLog.last)),
-                                ),
-                              IgnorePointer(
+                        // The gradient is a layer of its own, so that it stops
+                        // taking taps in clean mode: a tap or a swipe where
+                        // the bar was reaches the photo.
+                        child: Stack(
+                          fit: StackFit.passthrough,
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
                                 ignoring: !_controlsVisible,
-                                child: AnimatedOpacity(
-                                  opacity: _controlsVisible ? 1 : 0,
-                                  duration: AppMotion.of(
-                                    context,
-                                    AppMotion.standard,
-                                  ),
-                                  child: _ActionBar(
-                                    item: items[index],
-                                    onEdit: () => _edit(items[index]),
+                                child: const DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                      colors: [
+                                        Colors.black54,
+                                        Colors.transparent,
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Not over a video's playback controls.
+                                if (group != null &&
+                                    shown != null &&
+                                    stripShown)
+                                  GroupStrip(
+                                    controlsVisible: _controlsVisible,
+                                    group: group,
+                                    current: inGroup ? shown.id : '',
+                                    kept: _activeKept,
+                                    trashed: _activeTrashed,
+                                    onOpen: (item) => _open(item, items),
+                                    onRestore: (item) =>
+                                        unawaited(_restore(item)),
+                                    onKeep: inGroup
+                                        ? () => _keep(shown, items)
+                                        : null,
+                                    onTrash: inGroup
+                                        ? () => unawaited(_trash(shown))
+                                        : null,
+                                    onRemove: inGroup && group.isManual
+                                        ? () => unawaited(
+                                            _removeFromGroup(group, shown),
+                                          )
+                                        : null,
+                                    onUndo: !_ownMarks || _trashLog.isEmpty
+                                        ? null
+                                        : () => unawaited(
+                                            _restore(_trashLog.last),
+                                          ),
+                                  ),
+                                IgnorePointer(
+                                  ignoring: !_controlsVisible,
+                                  child: AnimatedOpacity(
+                                    opacity: _controlsVisible ? 1 : 0,
+                                    duration: AppMotion.of(
+                                      context,
+                                      AppMotion.standard,
+                                    ),
+                                    child: _ActionBar(
+                                      item: items[index],
+                                      onEdit: () => _edit(items[index]),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ),
