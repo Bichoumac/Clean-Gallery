@@ -14,7 +14,7 @@
 <li>Swipe sorting: left to the trash, right to keep, with undo</li>
 <li>Lists of blurry photos, old screenshots and large videos</li>
 <li>Storage dashboard showing what you can free</li>
-<li>Everything goes to the app's trash first, kept for the number of days you choose</li>
+<li>Deleted items go to the trash chosen in Settings: Android's trash for a new install, Clean Gallery's trash for an updated install (your choice is kept); the retention comes from that trash</li>
 </ul>
 
 <p><b>Create</b></p>
