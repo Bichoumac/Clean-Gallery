@@ -562,6 +562,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         shown != null && (group?.items.any((m) => m.id == shown.id) ?? false);
     // Not over a video's playback controls.
     final stripShown = group != null && shown != null && !shown.isVideo;
+    // The strip's thumbnails stay in clean mode, except on a short screen,
+    // where the strip has none: the whole bottom block fades then.
+    final thumbsStay = stripShown && !GroupStrip.isShort(context);
     if (!_precachedInitial && items.isNotEmpty) {
       _precachedInitial = true;
       _afterOpening(() => unawaited(_precacheNeighbors(items, index)));
@@ -601,11 +604,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                 : _FadesWithPull(
                     pull: _pull,
                     // In clean mode the strip's thumbnails stay: the block
-                    // fades only when no strip shows.
+                    // fades only when no thumbnails show (no strip, or a
+                    // short screen).
                     child: IgnorePointer(
-                      ignoring: !_controlsVisible && !stripShown,
+                      ignoring: !_controlsVisible && !thumbsStay,
                       child: AnimatedOpacity(
-                        opacity: _controlsVisible || stripShown ? 1 : 0,
+                        opacity: _controlsVisible || thumbsStay ? 1 : 0,
                         duration: AppMotion.of(context, AppMotion.standard),
                         // The gradient is a layer of its own, so that it stops
                         // taking taps in clean mode: a tap or a swipe where
