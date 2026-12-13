@@ -22,7 +22,7 @@ import 'package:drift/drift.dart';
 /// With [correctedDates], items are sorted, filtered and dated by their
 /// resolved capture date (`capture_at`, see `resolveCaptureDate`);
 /// otherwise by the platform's date (`taken_at`).
-final class MediaIndexRepository {
+base class MediaIndexRepository {
   /// Creates the repository on [_db].
   const MediaIndexRepository(
     this._db, {
@@ -511,16 +511,31 @@ final class MediaIndexRepository {
     ]..sort((a, b) => b.best.takenAt.compareTo(a.best.takenAt));
   }
 
+  /// The manual group with [groupId] (the negated id of `manual_groups`, as
+  /// in [DuplicateGroup.id]) among all the items, or `null` when it is gone
+  /// or holds fewer than two items outside the trash.
+  Future<DuplicateGroup?> manualGroup(int groupId) async =>
+      (await _manualGroups(MediaSelection.all, only: -groupId)).firstOrNull;
+
   /// The manual groups among the items of [selection], see
-  /// [duplicateGroups].
-  Future<List<DuplicateGroup>> _manualGroups(MediaSelection selection) async {
+  /// [duplicateGroups]; only the one with the id [only] when given.
+  Future<List<DuplicateGroup>> _manualGroups(
+    MediaSelection selection, {
+    int? only,
+  }) async {
     final assets = _db.assets;
     final members = _db.manualGroupItems;
     final query =
         _db.select(assets).join([
             innerJoin(members, members.assetId.equalsExp(assets.id)),
           ])
-          ..where(_matches(assets, selection) & _notTrashed(assets))
+          ..where(
+            _matches(assets, selection) &
+                _notTrashed(assets) &
+                (only == null
+                    ? const Constant(true)
+                    : members.groupId.equals(only)),
+          )
           ..orderBy([
             OrderingTerm.asc(members.groupId),
             OrderingTerm.asc(members.position),

@@ -95,6 +95,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// it follows a manual group that went away, not a swipe.
   bool _keepMarks = false;
 
+  /// Id of the manual group the kept and trashed marks below were made in:
+  /// they apply to the strip of that group only.
+  int? _marksGroup;
+
+  /// Bumped on every group lookup, so a reload that started before a swipe
+  /// to another photo does not overwrite that photo's strip.
+  int _lookupGen = 0;
+
   /// Id of the item [_group] was looked up for; `null` to look it up again
   /// for the item shown.
   String? _groupFor;
@@ -198,22 +206,40 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final start = members.indexWhere((m) => m.id == current);
     for (var step = 1; step < members.length; step++) {
       final member = members[(start + step) % members.length];
-      if (!_kept.contains(member.id) && !_trashed.contains(member.id)) {
+      if (!_activeKept.contains(member.id) &&
+          !_activeTrashed.contains(member.id)) {
         return member;
       }
     }
     return null;
   }
 
+  bool get _ownMarks => _group != null && _group!.id == _marksGroup;
+  Set<String> get _activeKept => _ownMarks ? _kept : const {};
+  Set<String> get _activeTrashed => _ownMarks ? _trashed : const {};
+
+  /// Starts the marks of the strip's group, forgetting those of another.
+  void _claimMarks() {
+    if (_marksGroup == _group?.id) return;
+    _marksGroup = _group?.id;
+    _kept = {};
+    _trashed = {};
+    _trashLog = [];
+  }
+
   void _keep(MediaItem item, List<MediaItem> items) {
     unawaited(HapticFeedback.selectionClick());
-    setState(() => _kept = {..._kept, item.id});
+    setState(() {
+      _claimMarks();
+      _kept = {..._kept, item.id};
+    });
     if (_nextToSort(item.id) case final next?) _open(next, items);
   }
 
   Future<void> _trash(MediaItem item) async {
     unawaited(HapticFeedback.selectionClick());
     setState(() {
+      _claimMarks();
       _trashed = {..._trashed, item.id};
       _kept = {..._kept}..remove(item.id);
       _trashLog = [..._trashLog, item];
@@ -239,23 +265,26 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// groups (a removal, an Undo), so its best matches the database. Photos
   /// trashed from the strip in this visit stay in it. Trash changes do not
   /// come here: they leave the strip as it is.
-  Future<void> _reloadManualGroup() async {
+  Future<void> _reloadManualGroup({bool afterRestore = false}) async {
     final old = _group;
     final id = old != null && old.isManual ? old.id : _manualId;
     if (id == null) return;
-    final lookedUp = _groupFor;
+    final gen = _lookupGen;
     // Read from the database: the trash state must be the current one.
-    final fresh = await ref
+    final reloaded = await ref
         .read(mediaIndexRepositoryProvider)
-        .duplicateGroups(MediaSelection.all);
-    // The viewer moved to another photo meanwhile: that photo's group
-    // stands.
-    if (!mounted || _groupFor != lookedUp) return;
-    final reloaded = fresh.where((g) => g.id == id).firstOrNull;
+        .manualGroup(id);
+    // The viewer looked another photo's group up meanwhile: that stands.
+    if (!mounted || gen != _lookupGen) return;
+    if (reloaded == null && afterRestore) {
+      // Fewer than two photos are outside the trash, but this visit's
+      // trashed photos can still be restored from the strip.
+      return;
+    }
     setState(() {
       if (reloaded == null) {
         // Gone: the next build looks the shown photo's group up again, but
-        // keeps what was trashed here, in case an Undo brings the group back.
+        // keeps what was trashed here, in case an Undo brings it back.
         _group = null;
         _groupFor = null;
         _keepMarks = true;
@@ -264,10 +293,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _group = reloaded.copyWith(
         items: [
           ...reloaded.items,
-          for (final member in _trashLog)
-            if (_trashed.contains(member.id) &&
-                !reloaded.items.any((i) => i.id == member.id))
-              member,
+          // Trashed from this group in this visit: they stay, dimmed.
+          if (reloaded.id == _marksGroup)
+            for (final member in _trashLog)
+              if (_trashed.contains(member.id) &&
+                  !reloaded.items.any((i) => i.id == member.id))
+                member,
         ],
       );
     });
@@ -285,7 +316,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     await ref.read(mediaActionsProvider).restore([item.id]);
     // A restored photo takes its stored place in a manual group.
     if (mounted && (_group?.isManual ?? false)) {
-      await _reloadManualGroup();
+      await _reloadManualGroup(afterRestore: true);
     }
   }
 
@@ -374,10 +405,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       final current = items[index];
       _group = groups[current.id];
       _groupFor = current.id;
+      _lookupGen++;
       if (_keepMarks) {
         _keepMarks = false;
       } else {
         _manualId = null;
+        _marksGroup = null;
         _kept = {};
         _trashed = {};
         _trashLog = [];
@@ -459,8 +492,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                 GroupStrip(
                                   group: group,
                                   current: inGroup ? shown.id : '',
-                                  kept: _kept,
-                                  trashed: _trashed,
+                                  kept: _activeKept,
+                                  trashed: _activeTrashed,
                                   onOpen: (item) => _open(item, items),
                                   onRestore: (item) =>
                                       unawaited(_restore(item)),
@@ -475,7 +508,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                           _removeFromGroup(group, shown),
                                         )
                                       : null,
-                                  onUndo: _trashLog.isEmpty
+                                  onUndo: !_ownMarks || _trashLog.isEmpty
                                       ? null
                                       : () =>
                                             unawaited(_restore(_trashLog.last)),

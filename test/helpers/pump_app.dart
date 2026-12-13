@@ -7,6 +7,7 @@ import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/features/map/map_tiles.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
@@ -26,6 +27,7 @@ Future<void> pumpTestApp(
   FakeReminderService? reminders,
   AppSettings settings = const AppSettings(),
   AppDatabase? database,
+  List<Override> overrides = const [],
 }) async {
   // A phone-sized screen (1080 × 2400 px at 3×), portrait.
   tester.view
@@ -59,6 +61,7 @@ Future<void> pumpTestApp(
         analysisRunnerProvider.overrideWithValue(
           <R>(work) async => await work(),
         ),
+        ...overrides,
       ],
       child: const CleanGalleryApp(),
     ),

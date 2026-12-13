@@ -1,7 +1,13 @@
+import 'dart:async';
+
+import 'package:clean_gallery/core/database/app_database.dart';
+import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:clean_gallery/core/media/duplicates_tile.dart';
 import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/domain/duplicate_group.dart';
+import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/duplicates/duplicates_screen.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:flutter/material.dart';
@@ -575,22 +581,109 @@ void main() {
     expect(strip(tester), isNull);
   });
 
-  testApp('a swipe right after a removal is not overwritten by the reload', (
+  /// Opens the viewer on the grid's photo [index] once the stack is open.
+  Future<void> openFromGrid(WidgetTester tester, int index) async {
+    await tester.tap(find.byType(MediaThumbnail).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MediaThumbnail).at(index));
+    await tester.pumpAndSettle();
+  }
+
+  MediaItem inStrip(WidgetTester tester, String id) =>
+      strip(tester)!.group.items.firstWhere((i) => i.id == id);
+
+  testApp('a swipe during a reload is not overwritten by it', (tester) async {
+    late _GatedIndex gated;
+    await pumpTestApp(
+      tester,
+      media: source(),
+      overrides: [
+        mediaIndexRepositoryProvider.overrideWith(
+          (ref) => gated = _GatedIndex(
+            ref.watch(appDatabaseProvider),
+            screen: ref.watch(screenSizeProvider),
+          ),
+        ),
+      ],
+    );
+    await createGroups(tester, [
+      ['1', '2', '3'],
+    ]);
+    await openFromGrid(tester, 2);
+    expect(strip(tester), isNotNull);
+
+    // The reload that follows the removal waits for the database...
+    gated.gate = Completer<void>();
+    await tester.tap(find.byTooltip('Remove from group'));
+    await tester.pump();
+    // ...the viewer swipes to photo 4, in no group...
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+    // ...and the late reload must not bring the group back.
+    gated.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNull);
+  });
+
+  testApp('restoring from the strip keeps the strip and the other photo', (
     tester,
   ) async {
     await pumpTestApp(tester, media: source());
     await createGroups(tester, [
-      ['1', '2', '3'],
+      ['1', '2'],
     ]);
-    await tester.tap(find.byType(MediaThumbnail).first);
+    await openFromGrid(tester, 0);
+    await tester.tap(find.text('Trash').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(MediaThumbnail).at(2));
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.trashed, {'1', '2'});
+
+    strip(tester)!.onRestore(inStrip(tester, '1'));
+    await tester.pumpAndSettle();
+    expect(strip(tester), isNotNull, reason: 'the strip stays');
+    expect(strip(tester)!.group.items, hasLength(2));
+    expect(strip(tester)!.trashed, {'2'});
+    expect(strip(tester)!.onUndo, isNotNull);
+
+    strip(tester)!.onRestore(inStrip(tester, '2'));
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.trashed, isEmpty);
+  });
+
+  testApp('the strip does not take the trash of another group', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await createGroups(tester, [
+      ['1', '2', '3'],
+      ['2', '4'],
+    ]);
+    await openFromGrid(tester, 0);
+    expect(strip(tester)!.group.items.map((i) => i.id).toSet(), {
+      '1',
+      '2',
+      '3',
+    });
+
+    // Trash 3 from the strip, then open 2 and remove it from the group:
+    // the group ends, and photo 2 shows its other group.
+    strip(tester)!.onOpen(inStrip(tester, '3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trash').last);
+    await tester.pumpAndSettle();
+    strip(tester)!.onOpen(inStrip(tester, '2'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove from group'));
-    await tester.pump();
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
     await tester.pumpAndSettle();
-    expect(strip(tester), isNull, reason: 'photo 4 is in no group');
+
+    expect(strip(tester)!.group.items.map((i) => i.id).toSet(), {'2', '4'});
+    expect(strip(tester)!.trashed, isEmpty);
+    expect(strip(tester)!.onUndo, isNull, reason: 'photo 3 is not in it');
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(strip(tester)!.group.items.map((i) => i.id).toSet(), {'2', '4'});
+    expect(strip(tester)!.onUndo, isNull);
   });
 
   testApp('a photo trashed from the strip stays after another is removed', (
@@ -716,4 +809,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(dimming, findsNothing);
   });
+}
+
+/// An index whose read of one manual group can be held, to test what a
+/// reload does when the viewer moves meanwhile.
+final class _GatedIndex extends MediaIndexRepository {
+  // The base class takes its database as a private positional parameter.
+  // ignore: use_super_parameters
+  _GatedIndex(AppDatabase db, {super.screen}) : super(db);
+
+  /// While set, [manualGroup] waits for it.
+  Completer<void>? gate;
+
+  @override
+  Future<DuplicateGroup?> manualGroup(int groupId) async {
+    await gate?.future;
+    return await super.manualGroup(groupId);
+  }
 }
