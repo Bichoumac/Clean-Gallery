@@ -99,4 +99,4 @@ One file per feature is added as each feature is built.
 | [0034](decisions/0034-wider-similarity-tolerance.md) | Wider similarity tolerance, through the time window |
 | [0035](decisions/0035-manual-duplicate-groups-in-the-database.md) | Manual duplicate groups in their own tables |
 | [0036](decisions/0036-opt-in-release-check.md) | Opt-in weekly check for a newer release |
-| [0037](decisions/0037-use-the-system-trash.md) | Use the system trash when available (proposed) |
+| [0037](decisions/0037-use-the-system-trash.md) | Use the system trash when available (accepted) |

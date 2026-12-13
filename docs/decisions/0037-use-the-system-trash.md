@@ -4,7 +4,7 @@ Whether deleted photos should go to Android's own trash (the one other galleries
 
 Last updated: 2026-12-13 — Issue #28
 
-- **Status**: Proposed. Not accepted: the product owner decides after reviewing it. No code is written before that.
+- **Status**: Accepted by the product owner on 2026-12-13 (recommendation below: user setting, app trash by default). No code is written before the PR review and the device checks on Samsung and Xiaomi.
 - **Date**: 2026-12-13
 
 ## Context
