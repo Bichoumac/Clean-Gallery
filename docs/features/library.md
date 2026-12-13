@@ -27,6 +27,7 @@ In date order, consecutive items of one duplicate group (identical copies, a bur
 - **Select**: a long press or a tap in selection mode selects every item of a folded stack; a drag over it too. Unfolded, each item is selected on its own.
 - Only items next to each other stack: a group member taken between two unrelated photos stays alone, and a stack never crosses midnight, so it stays in its date section.
 - An item in a certain group (copies, burst) and a similar group stacks with its certain group.
+- Groups the user built by hand stack too ([duplicates.md](duplicates.md#manual-groups)); an item that is also in an automatic group stacks with the automatic one, so a manual group stacks only the items that are in no automatic group.
 - Stacks are keyed by their best pick, so a stack stays unfolded while the analysis regroups; they all fold again when the page is left.
 - The viewer still shows every item, stacked or not, one after the other.
 - No stacks when the grid is sorted by name, size or duration, nor in the cleanup lists, where every item is a candidate for the trash.

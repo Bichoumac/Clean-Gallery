@@ -22,7 +22,7 @@ import 'package:drift/drift.dart';
 /// With [correctedDates], items are sorted, filtered and dated by their
 /// resolved capture date (`capture_at`, see `resolveCaptureDate`);
 /// otherwise by the platform's date (`taken_at`).
-final class MediaIndexRepository {
+base class MediaIndexRepository {
   /// Creates the repository on [_db].
   const MediaIndexRepository(
     this._db, {
@@ -483,6 +483,10 @@ final class MediaIndexRepository {
   /// out, newest first. Groups are stored for the whole library; here each
   /// keeps only its members in [selection] and is dropped below two. The
   /// item to keep is picked again among the remaining members.
+  ///
+  /// The groups the user built by hand come too, as [DuplicateKind.manual]
+  /// with the id of the group negated: their order is theirs (the first
+  /// item is the one to keep), and no period or ignored pair applies.
   Future<List<DuplicateGroup>> duplicateGroups(MediaSelection selection) async {
     final assets = _db.assets;
     final members = _db.duplicateMembers;
@@ -498,11 +502,76 @@ final class MediaIndexRepository {
       kinds[group.id] = group.kind;
       (items[group.id] ??= []).add(_toItem(row.readTable(assets)));
     }
+    final manual = await _manualGroups(selection);
     return [
       for (final MapEntry(key: id, value: members) in items.entries)
         if (members.length > 1)
           DuplicateGroup(id: id, kind: kinds[id]!, items: bestFirst(members)),
+      ...manual,
     ]..sort((a, b) => b.best.takenAt.compareTo(a.best.takenAt));
+  }
+
+  /// What the database holds of the manual group with [groupId] (the
+  /// negated id of `manual_groups`, as in [DuplicateGroup.id]): the items
+  /// outside the trash, in order, and the ids of every member, trashed ones
+  /// included. `null` when the row is gone (deleted), as opposed to a group
+  /// that exists with few photos outside the trash.
+  Future<({List<MediaItem> visible, Set<String> members})?> manualGroupMembers(
+    int groupId,
+  ) => _db.transaction(() async {
+    final row = await (_db.select(
+      _db.manualGroups,
+    )..where((t) => t.id.equals(-groupId))).getSingleOrNull();
+    if (row == null) return null;
+    final members = await (_db.select(
+      _db.manualGroupItems,
+    )..where((t) => t.groupId.equals(-groupId))).get();
+    final shown = await _manualGroups(
+      MediaSelection.all,
+      only: -groupId,
+      minItems: 1,
+    );
+    return (
+      visible: shown.firstOrNull?.items ?? const <MediaItem>[],
+      members: {for (final m in members) '${m.assetId}'},
+    );
+  });
+
+  /// The manual groups among the items of [selection], see
+  /// [duplicateGroups]; only the one with the id [only] when given.
+  Future<List<DuplicateGroup>> _manualGroups(
+    MediaSelection selection, {
+    int? only,
+    int minItems = 2,
+  }) async {
+    final assets = _db.assets;
+    final members = _db.manualGroupItems;
+    final query =
+        _db.select(assets).join([
+            innerJoin(members, members.assetId.equalsExp(assets.id)),
+          ])
+          ..where(
+            _matches(assets, selection) &
+                _notTrashed(assets) &
+                (only == null
+                    ? const Constant(true)
+                    : members.groupId.equals(only)),
+          )
+          ..orderBy([
+            OrderingTerm.asc(members.groupId),
+            OrderingTerm.asc(members.position),
+          ]);
+    final items = <int, List<MediaItem>>{};
+    for (final row in await query.get()) {
+      (items[row.readTable(members).groupId] ??= []).add(
+        _toItem(row.readTable(assets)),
+      );
+    }
+    return [
+      for (final MapEntry(key: id, value: members) in items.entries)
+        if (members.length >= minItems)
+          DuplicateGroup(id: -id, kind: DuplicateKind.manual, items: members),
+    ];
   }
 
   Album _album(QueryRow row) {

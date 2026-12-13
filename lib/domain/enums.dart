@@ -38,6 +38,9 @@ enum DuplicateKind {
 
   /// Visually similar photos, found by perceptual hashing.
   similar,
+
+  /// A group the user built by hand; never rebuilt by an analysis.
+  manual,
 }
 
 /// Action taken on a photo during a swipe session.

@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-12 — Issue #23
+Last updated: 2026-12-12 — Issue #24
 
 ## Milestones
 
@@ -25,6 +25,7 @@ Last updated: 2026-12-12 — Issue #23
 | M12 | Polish and release preparation (was M9) | Merged into `main` (PR #17, 2026-11-09); **1.0.0 released** on 2026-11-09, see [below](#m12--polish-and-release-preparation) |
 | — | Issue #19 (sliders, similar photo tolerance, duplicate period) and blurry thumbnails | Merged into `main` (PR #21, 2026-11-11); **1.1.0 released** the same day, see [below](#issue-19-and-blurry-thumbnails) |
 | — | Issue #23 (Undo snackbar over the viewer's action bar) | Branch `fix/issue-23-undo-snackbar-above-action-bar`, PR #29, see [below](#issue-23-undo-snackbar-and-the-viewers-bottom-bar) |
+| — | Issue #24 (manual duplicate groups: create, add, merge) | Branch `feat/issue-24-manual-groups`, PR #32, see [below](#issue-24-manual-duplicate-groups) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
 M8 to M10 were added at the product owner's request on 2026-11-01; monetization and polish moved from M8 and M9.
@@ -57,6 +58,16 @@ Reported on 2026-12-12 ([issue #23](https://github.com/Bichoumac/Clean-Gallery/i
 - **Known**: in landscape on a short screen, the snackbar can cover the top bar while a group strip shows ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)); the strip is not looked up again when the list shrinks after a trash, it shows after a swipe ([issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31)).
 - **Timeline selection bar** (check asked in the issue): no change needed. Trashing from a selection closes it in the same step (`media_timeline_view.dart`), so the selection bar is gone when the snackbar shows.
 - **Left**: nothing else in the issue; checks on a device are item 46b of [testing.md](testing.md).
+
+## Issue #24: manual duplicate groups
+
+Reported on 2026-12-12 ([issue #24](https://github.com/Bichoumac/Clean-Gallery/issues/24)). Branch `feat/issue-24-manual-groups`, PR #32; the head of the branch is the commit of the PR (first code commit `ffbfa50`).
+
+- **Done**: the user builds duplicate groups by hand. **Compare** and **Add to a group** in the selection bar of every grid; merge from the duplicates screen; **Ungroup** on a manual card (the photos stay). Manual groups are saved in `manual_groups` and `manual_group_items` (schema version 8), so a new analysis leaves them alone; they carry the kind **Manual** with their own chip and section. The first item of a group carries the Best badge; an item may belong to several groups ([features/duplicates.md](features/duplicates.md#manual-groups), [database.md](database.md#manual-duplicate-groups), [ADR 0035](decisions/0035-manual-duplicate-groups-in-the-database.md)).
+- **Not duplicates** and the period analyzed do not apply to manual groups.
+- **Hero**: only the first card showing an item gets its hero, since Hero tags must be unique on a page (an item in two groups was a clash).
+- **Review changes**: *Clean all groups* and the tile trash an item only if it is picked in every shown group holding it; `manual_group_items.asset_id` has no foreign key (like albums) but an index; automatic groups covered by a manual group are hidden in the screen and tile only; merge ticks follow the groups that still exist; the Best of a created or merged group is `pickBest`; merge, add and Ungroup have **Undo**; a merge, add, Compare or New group that puts a "Not duplicates" pair together warns; *Compare* on the same photos reuses the group. Manual groups stack in the timelines (owner decision), an item in an automatic group keeping its automatic stack. **Remove from group** (card and viewer strip) and **Split** (duplicates screen), both with Undo, were added at the owner's request (same issue). A manual "Set as Best" is left to a follow-up issue.
+- **Tests**: [manual_groups_test.dart](../test/core/media/manual_groups_test.dart), [manual_group_flow_test.dart](../test/features/duplicates/manual_group_flow_test.dart), [manual_group_overlap_test.dart](../test/features/duplicates/manual_group_overlap_test.dart), [clean_all_rule_test.dart](../test/core/media/clean_all_rule_test.dart), the manual-group stacks in [stack_test.dart](../test/features/library/stack_test.dart), and migration 7 → 8 in [app_database_test.dart](../test/core/database/app_database_test.dart). On a device: not yet checked.
 
 ## M12 — Polish and release preparation
 

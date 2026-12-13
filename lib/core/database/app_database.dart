@@ -22,6 +22,8 @@ part 'app_database.g.dart';
     DuplicateGroups,
     DuplicateMembers,
     IgnoredPairs,
+    ManualGroups,
+    ManualGroupItems,
     TrashEntries,
     SwipeHistory,
     Settings,
@@ -53,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Current schema version. Bump it for every schema change.
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Migration steps, applied in order from the installed version.
   @override
@@ -114,6 +116,12 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(slideshowItemsAsset);
         await m.createTable(memories);
         await m.createTable(rituals);
+      }
+      if (from < 8) {
+        // Groups built by hand (issue #24).
+        await m.createTable(manualGroups);
+        await m.createTable(manualGroupItems);
+        await m.createIndex(manualGroupItemsAsset);
       }
       if (from == 3) {
         // Analysis version 3 only adds the contrast, and the contrast only

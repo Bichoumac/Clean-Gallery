@@ -16,6 +16,7 @@ import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/domain/timeline.dart';
+import 'package:clean_gallery/features/duplicates/manual_group_actions.dart';
 import 'package:clean_gallery/features/library/fast_scroller.dart';
 import 'package:clean_gallery/features/library/pinch_to_change_columns.dart';
 import 'package:clean_gallery/features/library/sort_filter_sheet.dart';
@@ -352,7 +353,18 @@ class _TimelineState extends ConsumerState<_Timeline> {
   void _updateStacks(List<DuplicateGroup> groups) {
     if (identical(groups, _stackGroups)) return;
     _stackGroups = groups;
-    final byItem = groupsByItem(groups);
+    // Automatic groups keep their own priority; a group built by hand
+    // stacks the items that are in no automatic group.
+    final byItem = groupsByItem([
+      for (final group in groups)
+        if (!group.isManual) group,
+    ]);
+    for (final group in groups) {
+      if (!group.isManual) continue;
+      for (final item in group.items) {
+        byItem.putIfAbsent(item.id, () => group);
+      }
+    }
     _stackOf = {
       for (final MapEntry(:key, :value) in byItem.entries) key: value.best.id,
     };
@@ -748,6 +760,22 @@ class _TimelineState extends ConsumerState<_Timeline> {
                         label: l10n.actionAddToAlbum,
                         onPressed: () {
                           unawaited(addToAlbum(context, ref, picked));
+                          _clearSelection();
+                        },
+                      ),
+                      SelectionAction(
+                        icon: Icons.compare_rounded,
+                        label: l10n.actionCompare,
+                        onPressed: () {
+                          unawaited(compareItems(context, ref, picked));
+                          _clearSelection();
+                        },
+                      ),
+                      SelectionAction(
+                        icon: Icons.playlist_add_rounded,
+                        label: l10n.actionAddToGroup,
+                        onPressed: () {
+                          unawaited(addToManualGroup(context, ref, picked));
                           _clearSelection();
                         },
                       ),

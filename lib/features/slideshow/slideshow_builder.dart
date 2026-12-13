@@ -212,7 +212,8 @@ final class SlideshowBuilder {
     if (skip && items.length > 1) {
       final others = {
         for (final group in await index.duplicateGroups(base))
-          for (final item in group.items.skip(1)) item.id,
+          if (!group.isManual)
+            for (final item in group.items.skip(1)) item.id,
       };
       items = [
         for (final item in items)

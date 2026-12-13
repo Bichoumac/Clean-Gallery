@@ -28,6 +28,7 @@ class GroupStrip extends ConsumerWidget {
     required this.onKeep,
     required this.onTrash,
     required this.onUndo,
+    this.onRemove,
     super.key,
   });
 
@@ -60,6 +61,10 @@ class GroupStrip extends ConsumerWidget {
   /// Restores the last item trashed from the strip, or `null` when there
   /// is none.
   final VoidCallback? onUndo;
+
+  /// Takes the item shown out of its manual group (it is not trashed);
+  /// `null` for an automatic group or when the item shown is not in it.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -128,6 +133,14 @@ class GroupStrip extends ConsumerWidget {
                       tooltip: l10n.actionUndo,
                       onPressed: onUndo,
                       icon: const Icon(Icons.undo_rounded),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (onRemove != null) ...[
+                    IconButton.filledTonal(
+                      tooltip: l10n.duplicatesRemoveFromGroup,
+                      onPressed: onRemove,
+                      icon: const Icon(Icons.link_off_rounded),
                     ),
                     const SizedBox(width: 8),
                   ],

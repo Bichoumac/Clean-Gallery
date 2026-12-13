@@ -2,9 +2,13 @@
 
 All notable changes to this project are documented here: one section per milestone until 1.0.0, then one per release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Last updated: 2026-12-12 — Issue #23
+Last updated: 2026-12-12 — Issue #24
 
 ## [Unreleased]
+
+### Added
+
+- **Manual duplicate groups** ([issue #24](https://github.com/Bichoumac/Clean-Gallery/issues/24), [ADR 0035](docs/decisions/0035-manual-duplicate-groups-in-the-database.md)): select photos in a grid and tap *Compare* to group them by hand, *Add to a group* to add photos to a group, and merge two or more groups from the duplicates screen. Manual groups are saved, so a new analysis leaves them alone; they have their own **Manual** chip and section, are reviewed like the others (Best, picks, trash with Undo), and ignore the period and the "Not duplicates" pairs. They stack in the timelines like the automatic groups. The best photo is chosen by the same rule as for the automatic groups. A photo can be removed from a manual group (on its card or in the viewer's strip) and some photos of a group split into a new one; *Ungroup*, merging, removing and splitting have an *Undo*; *Compare* on photos that already form a group opens that group.
 
 ### Fixed
 

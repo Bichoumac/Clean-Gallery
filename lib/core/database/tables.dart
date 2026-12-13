@@ -149,6 +149,44 @@ class DuplicateMembers extends Table {
   Set<Column<Object>> get primaryKey => {groupId, assetId};
 }
 
+/// Groups the user built by hand (schema version 8).
+///
+/// Kept apart from [DuplicateGroups], which each analysis rebuilds: a manual
+/// group survives any analysis. Shown as the `manual` kind of
+/// `DuplicateKind`, with the id negated so it never meets an automatic id.
+@DataClassName('ManualGroupRow')
+class ManualGroups extends Table {
+  /// Auto-incremented identifier.
+  IntColumn get id => integer().autoIncrement()();
+
+  /// When the group was created.
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Items of the manual groups. An item can be in several groups.
+///
+/// [assetId] is not a foreign key to `assets`, as in the user albums: with
+/// limited access, or while the index is rebuilt, items leave the index
+/// without leaving the device, and the group must keep them. Rows whose
+/// item is not indexed are simply not shown; items deleted for good are
+/// removed by `ManualGroupRepository.forget`.
+@DataClassName('ManualGroupItemRow')
+@TableIndex(name: 'manual_group_items_asset', columns: {#assetId})
+class ManualGroupItems extends Table {
+  /// Group the item belongs to.
+  IntColumn get groupId =>
+      integer().references(ManualGroups, #id, onDelete: KeyAction.cascade)();
+
+  /// MediaStore id of the item.
+  IntColumn get assetId => integer()();
+
+  /// Order in the group from 0; the first item carries the "Best" badge.
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {groupId, assetId};
+}
+
 /// Pairs of assets the user marked as "not duplicates".
 ///
 /// Always stored with `assetA < assetB` so each pair appears once.

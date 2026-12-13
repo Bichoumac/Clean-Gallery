@@ -26,16 +26,19 @@ class DuplicatesTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = duplicateScope(selection);
-    final groups = ref.watch(duplicateGroupsProvider(scope)).value ?? const [];
+    final groups = withoutCoveredGroups(
+      ref.watch(duplicateGroupsProvider(scope)).value ?? const [],
+    );
     if (groups.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // An item can be in a certain group and a similar group: count it once.
-    final extras = {
-      for (final group in groups)
-        for (final item in group.extras) item.id: item,
-    }.values.toList();
+    // An item in several groups counts once, and only when it is an extra
+    // in each of them.
+    final extras = itemsToTrash(
+      groups,
+      (group) => {for (final item in group.extras) item.id},
+    );
     final bytes = extras.fold<int>(0, (sum, item) => sum + item.sizeBytes);
 
     return Padding(

@@ -11,7 +11,9 @@ import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/core/theme/app_theme.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
+import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/domain/media_item.dart';
+import 'package:clean_gallery/features/duplicates/manual_group_actions.dart';
 import 'package:clean_gallery/features/user_albums/user_album_actions.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/info_panel.dart';
@@ -85,6 +87,22 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// Duplicate group shown in the strip, as when the viewer reached it, so
   /// it stays while its items go to the trash.
   DuplicateGroup? _group;
+
+  /// The manual group a photo was removed from in this visit, so the strip
+  /// finds it again after an Undo.
+  int? _manualId;
+
+  /// Whether the next lookup of the group keeps the marks of this visit:
+  /// it follows a manual group that went away, not a swipe.
+  bool _keepMarks = false;
+
+  /// Id of the manual group the kept and trashed marks below were made in:
+  /// they apply to the strip of that group only.
+  int? _marksGroup;
+
+  /// Bumped on every group lookup, so a reload that started before a swipe
+  /// to another photo does not overwrite that photo's strip.
+  int _lookupGen = 0;
 
   /// Id of the item [_group] was looked up for; `null` to look it up again
   /// for the item shown.
@@ -189,28 +207,117 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final start = members.indexWhere((m) => m.id == current);
     for (var step = 1; step < members.length; step++) {
       final member = members[(start + step) % members.length];
-      if (!_kept.contains(member.id) && !_trashed.contains(member.id)) {
+      if (!_activeKept.contains(member.id) &&
+          !_activeTrashed.contains(member.id)) {
         return member;
       }
     }
     return null;
   }
 
+  bool get _ownMarks => _group != null && _group!.id == _marksGroup;
+  Set<String> get _activeKept => _ownMarks ? _kept : const {};
+  Set<String> get _activeTrashed => _ownMarks ? _trashed : const {};
+
+  /// Starts the marks of the strip's group, forgetting those of another.
+  void _claimMarks() {
+    if (_marksGroup == _group?.id) return;
+    _marksGroup = _group?.id;
+    _kept = {};
+    _trashed = {};
+    _trashLog = [];
+  }
+
   void _keep(MediaItem item, List<MediaItem> items) {
     unawaited(HapticFeedback.selectionClick());
-    setState(() => _kept = {..._kept, item.id});
+    setState(() {
+      _claimMarks();
+      _kept = {..._kept, item.id};
+    });
     if (_nextToSort(item.id) case final next?) _open(next, items);
   }
 
   Future<void> _trash(MediaItem item) async {
     unawaited(HapticFeedback.selectionClick());
     setState(() {
+      _claimMarks();
       _trashed = {..._trashed, item.id};
       _kept = {..._kept}..remove(item.id);
       _trashLog = [..._trashLog, item];
       _pendingTarget = _nextToSort(item.id)?.id;
     });
     await ref.read(mediaActionsProvider).trash([item]);
+  }
+
+  /// Takes [item] out of the manual [group]; the strip drops it at once.
+  Future<void> _removeFromGroup(DuplicateGroup group, MediaItem item) async {
+    final rest = [
+      for (final member in group.items)
+        if (member.id != item.id) member,
+    ];
+    _manualId = group.id;
+    setState(
+      () => _group = rest.length < 2 ? null : group.copyWith(items: rest),
+    );
+    await removeFromGroup(context, ref, group, item);
+  }
+
+  /// Reads the manual group of the strip again after a change of the manual
+  /// groups (a removal, an Undo), so its best matches the database. Photos
+  /// trashed from the strip in this visit stay in it. Trash changes do not
+  /// come here: they leave the strip as it is.
+  Future<void> _reloadManualGroup({bool afterRestore = false}) async {
+    final old = _group;
+    final id = old != null && old.isManual ? old.id : _manualId;
+    if (id == null) return;
+    final gen = _lookupGen;
+    // Read from the database: the trash state must be the current one.
+    final read = await ref
+        .read(mediaIndexRepositoryProvider)
+        .manualGroupMembers(id);
+    // The viewer looked another photo's group up meanwhile: that stands.
+    if (!mounted || gen != _lookupGen) return;
+    if (read != null) {
+      final visible = read.visible;
+      final items = [
+        ...visible,
+        // Trashed from this group in this visit and still members of it:
+        // they stay, dimmed.
+        if (id == _marksGroup)
+          for (final member in _trashLog)
+            if (_trashed.contains(member.id) &&
+                read.members.contains(member.id) &&
+                !visible.any((i) => i.id == member.id))
+              member,
+      ];
+      if (items.length >= 2) {
+        setState(
+          () => _group = DuplicateGroup(
+            id: id,
+            kind: DuplicateKind.manual,
+            items: items,
+          ),
+        );
+        return;
+      }
+      // Fewer than two photos: after a restore the strip stays as it is.
+      if (afterRestore) return;
+    }
+    // The group is gone (its row is deleted, or nothing is left to show).
+    // The shown photo's group is looked up again, in groups that are up to
+    // date, keeping what was trashed here in case an Undo brings it back.
+    try {
+      await ref.read(libraryGroupsByItemProvider.future);
+    } on Object {
+      // The groups cannot be read: no strip rather than a stale group (the
+      // lookup waits for them, see the build).
+    }
+    if (!mounted || gen != _lookupGen) return;
+    setState(() {
+      _group = null;
+      _groupFor = null;
+      _keepMarks = true;
+    });
   }
 
   Future<void> _restore(MediaItem item) async {
@@ -223,6 +330,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _pendingTarget = item.id;
     });
     await ref.read(mediaActionsProvider).restore([item.id]);
+    // A restored photo takes its stored place in a manual group.
+    if (mounted && (_group?.isManual ?? false)) {
+      await _reloadManualGroup(afterRestore: true);
+    }
   }
 
   /// Opens the document scanner on [photo], then shows the page it saved.
@@ -300,14 +411,32 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         if (mounted) Navigator.of(context).maybePop();
       });
     }
-    final groups = ref.watch(libraryGroupsByItemProvider).value;
+    // A manual group that changed (a photo removed, an Undo) is read again:
+    // its best shown must match the database. Kept and trashed marks stay.
+    ref.listen(manualGroupChangesProvider, (_, _) {
+      unawaited(_reloadManualGroup());
+    });
+    // While the groups are recomputed their old value is stale (a group
+    // just deleted would come back): look up when the new ones arrive.
+    final groupsState = ref.watch(libraryGroupsByItemProvider);
+    // (After an error `value` is the previous, stale value too.)
+    final groups = groupsState.isLoading || groupsState.hasError
+        ? null
+        : groupsState.value;
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];
       _group = groups[current.id];
       _groupFor = current.id;
-      _kept = {};
-      _trashed = {};
-      _trashLog = [];
+      _lookupGen++;
+      if (_keepMarks) {
+        _keepMarks = false;
+      } else {
+        _manualId = null;
+        _marksGroup = null;
+        _kept = {};
+        _trashed = {};
+        _trashLog = [];
+      }
     }
     if (_pendingTarget case final target?) {
       final i = items.indexWhere((it) => it.id == target);
@@ -385,8 +514,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                 GroupStrip(
                                   group: group,
                                   current: inGroup ? shown.id : '',
-                                  kept: _kept,
-                                  trashed: _trashed,
+                                  kept: _activeKept,
+                                  trashed: _activeTrashed,
                                   onOpen: (item) => _open(item, items),
                                   onRestore: (item) =>
                                       unawaited(_restore(item)),
@@ -396,7 +525,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                   onTrash: inGroup
                                       ? () => unawaited(_trash(shown))
                                       : null,
-                                  onUndo: _trashLog.isEmpty
+                                  onRemove: inGroup && group.isManual
+                                      ? () => unawaited(
+                                          _removeFromGroup(group, shown),
+                                        )
+                                      : null,
+                                  onUndo: !_ownMarks || _trashLog.isEmpty
                                       ? null
                                       : () =>
                                             unawaited(_restore(_trashLog.last)),
@@ -454,6 +588,16 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                   ) ??
                                   false;
                               _groupFor = inStrip ? items[i].id : null;
+                              // Not the previous photo's group while the new
+                              // one is looked up.
+                              if (!inStrip) {
+                                _group = null;
+                                // A reload started before the swipe is stale,
+                                // and so is the group a removal left behind.
+                                _lookupGen++;
+                                _keepMarks = false;
+                                _manualId = null;
+                              }
                             });
                             unawaited(_precacheNeighbors(items, i));
                           },

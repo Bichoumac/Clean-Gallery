@@ -16,6 +16,7 @@ import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/features/duplicates/duplicate_period.dart';
 import 'package:clean_gallery/features/duplicates/duplicate_selection.dart';
+import 'package:clean_gallery/features/duplicates/manual_group_actions.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +31,8 @@ const _thumbSide = 136.0;
 /// shows its items side by side, the one to keep marked "Best" and the
 /// others picked for the trash. The user can change the picks, trash a
 /// group, mark similar photos "Not duplicates", or clean every group shown
-/// at once. See `docs/features/duplicates.md`.
+/// at once. Groups the user built by hand are a fourth kind; groups can be
+/// merged. See `docs/features/duplicates.md`.
 class DuplicatesScreen extends ConsumerStatefulWidget {
   /// Creates the screen for the items of [scope], showing only the groups
   /// of [kind] at first, or every group when it is `null`.
@@ -59,6 +61,17 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
   /// newest.
   bool _largestFirst = false;
 
+  /// Whether the groups can be ticked to merge them.
+  bool _merging = false;
+
+  /// Ids of the groups ticked to merge.
+  final Set<int> _marked = {};
+
+  /// The manual group whose photos are being ticked to split them out, and
+  /// the ticked ids.
+  int? _splitId;
+  final Set<String> _splitMarked = {};
+
   MediaSelection get scope => widget.scope;
 
   @override
@@ -68,7 +81,19 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
     final scan = ref.watch(duplicateScanProvider);
     final scanning = scan.running;
     final changes = ref.watch(duplicateSelectionProvider(scope));
-    final all = groups.value ?? const <DuplicateGroup>[];
+    final all = withoutCoveredGroups(groups.value ?? const <DuplicateGroup>[]);
+    // A group merged or ungrouped meanwhile cannot stay ticked.
+    _marked.retainAll({for (final group in all) group.id});
+    if (_splitId != null) {
+      final splitGroup = all.where((g) => g.id == _splitId).firstOrNull;
+      if (splitGroup == null) {
+        _splitId = null;
+        _splitMarked.clear();
+      } else {
+        // Only photos still in the group stay ticked.
+        _splitMarked.retainAll({for (final item in splitGroup.items) item.id});
+      }
+    }
     final counts = {
       for (final kind in DuplicateKind.values)
         kind: all.where((g) => g.kind == kind).length,
@@ -85,11 +110,20 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
         return bySize != 0 ? bySize : order[a.id]!.compareTo(order[b.id]!);
       });
     }
-    // An item can be in a certain group and a similar group: count it once.
-    final picked = {
-      for (final group in shown)
-        for (final item in pickedItems(changes, group)) item.id: item,
-    }.values.toList();
+    // An item in several groups is shown in each, but only the first one
+    // (in the order of the sections) can fly to the viewer: Hero tags must
+    // be unique on a page.
+    final heroGroup = <String, int>{};
+    for (final kind in DuplicateKind.values) {
+      for (final group in shown) {
+        if (group.kind != kind) continue;
+        for (final item in group.items) {
+          heroGroup.putIfAbsent(item.id, () => group.id);
+        }
+      }
+    }
+    // An item in several groups is trashed only if it is picked in each.
+    final picked = itemsToTrash(shown, (group) => pickedIn(changes, group));
     final kinds = counts.values.where((n) => n > 0).length;
     // Chips only help when there is more than one kind to choose from, or
     // to go back to all of them.
@@ -100,8 +134,26 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: _merging || _splitId != null
+            ? IconButton(
+                tooltip: l10n.selectionClose,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => setState(() {
+                  _merging = false;
+                  _marked.clear();
+                  _splitId = null;
+                  _splitMarked.clear();
+                }),
+              )
+            : null,
         title: Text(l10n.duplicatesTitle),
         actions: [
+          if (!_merging && _splitId == null && all.length > 1)
+            IconButton(
+              tooltip: l10n.duplicatesMergeGroups,
+              icon: const Icon(Icons.merge_rounded),
+              onPressed: () => setState(() => _merging = true),
+            ),
           PopupMenuButton<bool>(
             tooltip: l10n.sortTitle,
             icon: const Icon(Icons.sort_rounded),
@@ -134,7 +186,7 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
       body: Column(
         children: [
           // Says why photos of other dates are missing (issue #19).
-          if (period != null)
+          if (period != null && _kind != DuplicateKind.manual)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Align(
@@ -181,6 +233,26 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
                             key: ValueKey(group.id),
                             scope: scope,
                             group: group,
+                            heroGroup: heroGroup,
+                            merging: _merging,
+                            locked: _merging || _splitId != null,
+                            splitting: _splitId == group.id,
+                            splitMarked: _splitMarked,
+                            onSplitMark: (id) => setState(
+                              () =>
+                                  _splitMarked.add(id) ||
+                                  _splitMarked.remove(id),
+                            ),
+                            onStartSplit: () => setState(() {
+                              _splitId = group.id;
+                              _splitMarked.clear();
+                            }),
+                            marked: _marked.contains(group.id),
+                            onMark: (on) => setState(
+                              () => on
+                                  ? _marked.add(group.id)
+                                  : _marked.remove(group.id),
+                            ),
                           ),
                       ],
                 ],
@@ -190,7 +262,46 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: picked.isEmpty
+      bottomNavigationBar: _splitId != null
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton.icon(
+                  onPressed:
+                      _splitMarked.length < 2 ||
+                          _splitMarked.length >=
+                              (all
+                                  .firstWhere((g) => g.id == _splitId)
+                                  .items
+                                  .length)
+                      ? null
+                      : () => unawaited(
+                          _split(all.firstWhere((g) => g.id == _splitId)),
+                        ),
+                  icon: const Icon(Icons.call_split_rounded),
+                  label: Text(l10n.duplicatesSplitButton(_splitMarked.length)),
+                ),
+              ),
+            )
+          : _merging
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton.icon(
+                  onPressed: _marked.length < 2
+                      ? null
+                      : () => unawaited(
+                          _merge([
+                            for (final group in all)
+                              if (_marked.contains(group.id)) group,
+                          ]),
+                        ),
+                  icon: const Icon(Icons.merge_rounded),
+                  label: Text(l10n.duplicatesMergeButton(_marked.length)),
+                ),
+              ),
+            )
+          : picked.isEmpty
           ? null
           : SafeArea(
               child: Padding(
@@ -203,6 +314,31 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
               ),
             ),
     );
+  }
+
+  /// Merges the ticked [groups] into one manual group, then leaves the
+  /// merge mode. Saved picks of the kept group count only while its best is
+  /// unchanged (see [DuplicateSelection]).
+  Future<void> _merge(List<DuplicateGroup> groups) async {
+    final merged = await mergeGroups(context, ref, groups);
+    if (merged && mounted) {
+      setState(() {
+        _merging = false;
+        _marked.clear();
+      });
+    }
+  }
+
+  /// Moves the ticked photos of the manual [group] into a new group, then
+  /// leaves the split mode.
+  Future<void> _split(DuplicateGroup group) async {
+    final done = await splitGroup(context, ref, group, _splitMarked.toList());
+    if (done && mounted) {
+      setState(() {
+        _splitId = null;
+        _splitMarked.clear();
+      });
+    }
   }
 
   /// Confirms with a summary, then moves every picked item shown to the
@@ -245,6 +381,7 @@ String _kindTitle(AppLocalizations l10n, DuplicateKind kind) => switch (kind) {
   DuplicateKind.exact => l10n.duplicatesKindExact,
   DuplicateKind.burst => l10n.duplicatesBursts,
   DuplicateKind.similar => l10n.duplicatesSimilar,
+  DuplicateKind.manual => l10n.duplicatesKindManual,
 };
 
 /// "All" and one choice chip per kind of group that has any, with its
@@ -300,12 +437,43 @@ class _SectionTitle extends StatelessWidget {
 }
 
 /// One group: its items side by side and a button to trash the picked ones;
-/// similar photos also get "Not duplicates".
+/// similar photos also get "Not duplicates", manual groups "Ungroup", the
+/// others a button to add them to a manual group. While [merging], a
+/// checkbox ticks the group.
 class _GroupCard extends ConsumerWidget {
-  const _GroupCard({required this.scope, required this.group, super.key});
+  const _GroupCard({
+    required this.scope,
+    required this.group,
+    required this.heroGroup,
+    required this.merging,
+    required this.locked,
+    required this.splitting,
+    required this.splitMarked,
+    required this.onSplitMark,
+    required this.onStartSplit,
+    required this.marked,
+    required this.onMark,
+    super.key,
+  });
 
   final MediaSelection scope;
   final DuplicateGroup group;
+
+  /// The group each item's hero belongs to, by item id.
+  final Map<String, int> heroGroup;
+  final bool merging;
+
+  /// Whether a merge or a split is under way: no button changes groups.
+  final bool locked;
+
+  /// Whether this group is the one being split, [splitMarked] its ticked
+  /// photos.
+  final bool splitting;
+  final Set<String> splitMarked;
+  final ValueChanged<String> onSplitMark;
+  final VoidCallback onStartSplit;
+  final bool marked;
+  final ValueChanged<bool> onMark;
 
   /// Opens [item] full screen, swiping through the group.
   void _open(BuildContext context, MediaItem item) {
@@ -353,6 +521,15 @@ class _GroupCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (merging)
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: marked,
+                title: Text(l10n.duplicatesMergeSelect),
+                onChanged: (on) => onMark(on ?? false),
+              ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -365,11 +542,24 @@ class _GroupCard extends ConsumerWidget {
                         item: item,
                         pixelSize: pixels,
                         isBest: item.id == group.best.id,
-                        picked: picked.contains(item.id),
+                        hero: heroGroup[item.id] == group.id,
+                        splitMode: splitting,
+                        picked: splitting
+                            ? splitMarked.contains(item.id)
+                            : picked.contains(item.id),
                         onOpen: () => _open(context, item),
-                        onToggle: () => ref
-                            .read(duplicateSelectionProvider(scope).notifier)
-                            .toggle(group, item.id),
+                        onToggle: splitting
+                            ? () => onSplitMark(item.id)
+                            : () => ref
+                                  .read(
+                                    duplicateSelectionProvider(scope).notifier,
+                                  )
+                                  .toggle(group, item.id),
+                        onRemove: group.isManual && !locked
+                            ? () => unawaited(
+                                removeFromGroup(context, ref, group, item),
+                              )
+                            : null,
                       ),
                     ),
                 ],
@@ -377,18 +567,39 @@ class _GroupCard extends ConsumerWidget {
             ),
             // Side by side when they fit, stacked otherwise (large text).
             OverflowBar(
-              alignment: group.kind == DuplicateKind.similar
-                  ? MainAxisAlignment.spaceBetween
-                  : MainAxisAlignment.end,
+              alignment: MainAxisAlignment.spaceBetween,
               overflowAlignment: OverflowBarAlignment.end,
               children: [
                 if (group.kind == DuplicateKind.similar)
                   TextButton(
-                    onPressed: () => _notDuplicates(context, ref),
+                    onPressed: locked
+                        ? null
+                        : () => _notDuplicates(context, ref),
                     child: Text(l10n.duplicatesNotDuplicates),
                   ),
+                if (group.isManual)
+                  TextButton(
+                    onPressed: locked
+                        ? null
+                        : () => unawaited(ungroup(context, ref, group)),
+                    child: Text(l10n.duplicatesUngroup),
+                  )
+                else
+                  TextButton(
+                    onPressed: locked
+                        ? null
+                        : () => unawaited(
+                            addToManualGroup(context, ref, group.items),
+                          ),
+                    child: Text(l10n.actionAddToGroup),
+                  ),
+                if (group.isManual && group.items.length > 2)
+                  TextButton(
+                    onPressed: locked ? null : onStartSplit,
+                    child: Text(l10n.duplicatesSplit),
+                  ),
                 TextButton.icon(
-                  onPressed: toTrash.isEmpty
+                  onPressed: locked || toTrash.isEmpty
                       ? null
                       : () => trashWithUndo(context, ref, toTrash),
                   icon: const Icon(Icons.delete_outline_rounded),
@@ -410,17 +621,28 @@ class _Member extends StatelessWidget {
     required this.item,
     required this.pixelSize,
     required this.isBest,
+    required this.hero,
     required this.picked,
+    required this.splitMode,
     required this.onOpen,
     required this.onToggle,
+    required this.onRemove,
   });
 
   final MediaItem item;
   final int pixelSize;
   final bool isBest;
+  final bool hero;
   final bool picked;
+
+  /// Whether the card is being split: the button ticks the photo for the
+  /// split, not for the trash.
+  final bool splitMode;
   final VoidCallback onOpen;
   final VoidCallback onToggle;
+
+  /// Takes the photo out of its manual group; `null` elsewhere.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -446,10 +668,11 @@ class _Member extends StatelessWidget {
                   MediaThumbnail(
                     item: item,
                     pixelSize: pixelSize,
+                    hero: hero,
                     onTap: onOpen,
                   ),
                   // Picked items are dimmed, so what stays is obvious.
-                  if (picked)
+                  if (picked && !splitMode)
                     IgnorePointer(
                       child: ColoredBox(
                         color: colors.scrim.withValues(alpha: 0.35),
@@ -462,16 +685,37 @@ class _Member extends StatelessWidget {
                       // Taps go through to the photo.
                       child: IgnorePointer(child: BestPill()),
                     ),
+                  if (onRemove != null)
+                    PositionedDirectional(
+                      bottom: 0,
+                      end: 0,
+                      child: IconButton(
+                        tooltip: l10n.duplicatesRemoveFromGroup,
+                        onPressed: onRemove,
+                        icon: const Icon(
+                          Icons.link_off_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   PositionedDirectional(
                     top: 0,
                     end: 0,
                     child: IconButton(
-                      tooltip: picked
-                          ? l10n.duplicatesUnselect
-                          : l10n.duplicatesSelect,
+                      tooltip: splitMode
+                          ? (picked
+                                ? l10n.duplicatesSplitUnpick
+                                : l10n.duplicatesSplitPick)
+                          : (picked
+                                ? l10n.duplicatesUnselect
+                                : l10n.duplicatesSelect),
                       onPressed: onToggle,
                       icon: Icon(
-                        picked
+                        splitMode
+                            ? (picked
+                                  ? Icons.check_box_rounded
+                                  : Icons.check_box_outline_blank_rounded)
+                            : picked
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded,
                         color: picked ? colors.primary : Colors.white,
