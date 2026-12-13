@@ -16,8 +16,9 @@ part 'media_actions.g.dart';
 
 /// Actions on media shared by the grid, the viewer and the trash.
 ///
-/// Every delete goes through the app trash first (`MediaActions.trash`);
-/// only the trash deletes for good (`MediaActions.deleteForever`).
+/// Every delete goes through a trash first (the app's or Android's, as set
+/// in Settings; `MediaActions.trash`); only a trash deletes for good
+/// (`MediaActions.deleteForever`).
 @Riverpod(keepAlive: true)
 MediaActions mediaActions(Ref ref) => MediaActions(ref);
 
@@ -71,6 +72,9 @@ final class MediaActions {
       ..read(mediaIndexProvider.notifier).changed();
     return moved;
   }
+
+  /// Whether the item [id] was moved to Android's trash in this session.
+  bool inSystemTrash(String id) => _systemTrashed.containsKey(id);
 
   /// Takes the items with [ids] out of the trash they went to in this
   /// session, and brings back what Android's trash held. Returns `false`
@@ -184,18 +188,25 @@ final class MediaActions {
 
   /// Deletes [items] from the device for good and forgets them in the
   /// trash. Returns `false` when the user declined the system prompt.
-  Future<bool> deleteForever(List<MediaItem> items) async {
+  Future<bool> deleteForever(List<MediaItem> items) async =>
+      await deleteItems(items) == items.length;
+
+  /// Like [deleteForever], and returns how many items were deleted: fewer
+  /// than [items] when a request of the batch was declined or failed (the
+  /// batch stops there; the chunks already deleted are forgotten).
+  Future<int> deleteItems(List<MediaItem> items) async {
     final bridge = _ref.read(platformBridgeProvider);
     // One request per chunk: Android 16 refuses more than 2000 items.
     final gone = <MediaItem>[];
-    var all = true;
     for (final chunk in _chunks(items)) {
-      if (await bridge.deletePermanently(chunk)) {
-        gone.addAll(chunk);
-      } else {
-        all = false;
-        break;
+      var done = false;
+      try {
+        done = await bridge.deletePermanently(chunk);
+      } on PlatformException {
+        // The system call failed: same as a declined prompt.
       }
+      if (!done) break;
+      gone.addAll(chunk);
     }
     if (gone.isNotEmpty) {
       final ids = [for (final item in gone) item.id];
@@ -210,7 +221,7 @@ final class MediaActions {
         ..invalidate(systemTrashItemsProvider)
         ..read(mediaIndexProvider.notifier).changed();
     }
-    return all;
+    return gone.length;
   }
 
   /// Opens the system share sheet for [items].
@@ -254,7 +265,17 @@ Future<void> trashWithUndo(
         ),
         action: SnackBarAction(
           label: l10n.actionUndo,
-          onPressed: () => actions.restore([for (final i in moved) i.id]),
+          onPressed: () async {
+            final back = await actions.restore([for (final i in moved) i.id]);
+            if (!back) {
+              // Android declined: the items are still in its trash.
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(content: Text(l10n.trashRestoreDeclined)),
+                );
+            }
+          },
         ),
       ),
     );

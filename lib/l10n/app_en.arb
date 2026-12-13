@@ -327,6 +327,8 @@
   "@trashDeleteConfirmTitle": {"placeholders": {"count": {"type": "int"}}},
   "trashDeleteConfirmBody": "They will be removed from your device. This can't be undone.",
   "trashDeleteDeclined": "Nothing was deleted.",
+  "trashDeletePartial": "{count} of {total} items deleted. The others are still in the trash.",
+  "@trashDeletePartial": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
   "trashDeclined": "Nothing was moved to the trash.",
   "trashedPartialSnack": "{count} of {total} items moved to trash. The others stayed where they are.",
   "@trashedPartialSnack": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},

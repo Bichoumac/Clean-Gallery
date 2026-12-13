@@ -357,6 +357,30 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   }
 
   Future<void> _restore(MediaItem item) async {
+    final actions = ref.read(mediaActionsProvider);
+    if (actions.inSystemTrash(item.id)) {
+      // Android asks first: the strip changes only once it accepted.
+      final messenger = ScaffoldMessenger.of(context);
+      final l10n = AppLocalizations.of(context);
+      if (!await actions.restore([item.id])) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.trashRestoreDeclined)),
+        );
+        return;
+      }
+      if (!mounted) return;
+      _unmarkTrashed(item);
+    } else {
+      _unmarkTrashed(item);
+      await actions.restore([item.id]);
+    }
+    // A restored photo takes its stored place in a manual group.
+    if (mounted && (_group?.isManual ?? false)) {
+      await _reloadManualGroup(afterRestore: true);
+    }
+  }
+
+  void _unmarkTrashed(MediaItem item) {
     setState(() {
       _trashed = {..._trashed}..remove(item.id);
       _trashLog = [
@@ -365,11 +389,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       ];
       _pendingTarget = item.id;
     });
-    await ref.read(mediaActionsProvider).restore([item.id]);
-    // A restored photo takes its stored place in a manual group.
-    if (mounted && (_group?.isManual ?? false)) {
-      await _reloadManualGroup(afterRestore: true);
-    }
   }
 
   /// Opens the document scanner on [photo], then shows the page it saved.

@@ -224,7 +224,7 @@ void main() {
           inSystemTrash: true,
         ),
       ];
-    await pumpTestApp(tester, media: media);
+    await pumpTestApp(tester, media: media, settings: system);
     await openTrash(tester);
 
     expect(shownIds(tester), ['9']);
@@ -248,7 +248,7 @@ void main() {
         inSystemTrash: true,
       ),
     ];
-    await pumpTestApp(tester, media: media, bridge: bridge);
+    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
     await openTrash(tester);
     await tester.longPress(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
@@ -273,7 +273,7 @@ void main() {
         ),
       ];
     final bridge = FakePlatformBridge();
-    await pumpTestApp(tester, media: media, bridge: bridge);
+    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
     await openTrash(tester);
     await tester.longPress(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
@@ -307,7 +307,13 @@ void main() {
         ),
       ];
     final bridge = FakePlatformBridge();
-    await pumpTestApp(tester, media: media, bridge: bridge, database: db);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      database: db,
+      settings: system,
+    );
     await openTrash(tester);
     await tester.tap(find.text('Empty trash'));
     await tester.pumpAndSettle();
@@ -347,6 +353,104 @@ void main() {
     expect(bridge.trashRequests, isEmpty);
   });
 
+  testApp('the default setting shows no Android item and no Android button', (
+    tester,
+  ) async {
+    final media = source()
+      ..systemTrashed = [
+        TrashedItem(
+          item: testItem(9),
+          trashedAt: now,
+          expiresAt: now.add(const Duration(days: 12)),
+          originalFolder: 'Camera',
+          inSystemTrash: true,
+        ),
+      ];
+    await pumpTestApp(tester, media: media);
+    await openTrash(tester);
+
+    expect(find.byType(MediaThumbnail), findsNothing);
+    expect(find.text('Nothing to throw away'), findsOneWidget);
+    expect(find.text("Empty Android's trash"), findsNothing);
+    // The Albums tile does not count Android's items either.
+    await tester.tap(find.byTooltip('Albums'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 item'), findsNothing);
+  });
+
+  testApp(
+    "a declined Undo of the snackbar leaves the item in Android's trash",
+    (tester) async {
+      final media = source();
+      final bridge = androidBridge(media)..trashAnswers.addAll([true, false]);
+      await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
+      await tester.tap(find.byType(MediaThumbnail).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Move to trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing was restored.'), findsOneWidget);
+      expect(media.systemTrashed.map((e) => e.item.id), ['1']);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(shownIds(tester), ['2', '3']);
+    },
+  );
+
+  testApp('deleting for good with a declined second chunk says how many went', (
+    tester,
+  ) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    final items = [for (var id = 1; id <= 1200; id++) testItem(id)];
+    await TrashRepository(db).trash(items, retentionDays: 30);
+    final bridge = FakePlatformBridge()..deleteAnswers.addAll([true, false]);
+    await pumpTestApp(
+      tester,
+      media: FakeMediaSource(items: items),
+      bridge: bridge,
+      database: db,
+    );
+    final actions = containerOf(tester).read(mediaActionsProvider);
+
+    final gone = await actions.deleteItems(items);
+
+    expect(gone, 1000);
+    // The first chunk was forgotten, the second is still in the trash.
+    expect((await TrashRepository(db).trashedIds()).length, 200);
+  });
+
+  testApp('the Trash says how many items were deleted when only some were', (
+    tester,
+  ) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    final items = [for (var id = 1; id <= 1200; id++) testItem(id)];
+    await TrashRepository(db).trash(items, retentionDays: 30);
+    final bridge = FakePlatformBridge()..deleteAnswers.addAll([true, false]);
+    await pumpTestApp(
+      tester,
+      media: FakeMediaSource(items: items),
+      bridge: bridge,
+      database: db,
+    );
+    await openTrash(tester);
+    await tester.tap(find.text('Empty trash'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        '1000 of 1200 items deleted. The others are still in the trash.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Nothing was deleted.'), findsNothing);
+  });
+
   testApp('the choice is saved under its own key and read back', (
     tester,
   ) async {
@@ -381,7 +485,7 @@ void main() {
         inSystemTrash: true,
       ),
     ];
-    await pumpTestApp(tester, media: media, bridge: bridge);
+    await pumpTestApp(tester, media: media, bridge: bridge, settings: system);
     await openTrash(tester);
     await tester.tap(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();

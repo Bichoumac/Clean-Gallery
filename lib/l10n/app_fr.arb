@@ -281,6 +281,8 @@
   "trashDeleteConfirmTitle": "{count, plural, =1{Supprimer 1 élément définitivement ?} other{Supprimer {count} éléments définitivement ?}}",
   "trashDeleteConfirmBody": "Ils seront effacés de votre appareil. Cette action est irréversible.",
   "trashDeleteDeclined": "Rien n'a été supprimé.",
+  "trashDeletePartial": "{count} éléments sur {total} supprimés. Les autres sont toujours dans la corbeille.",
+  "@trashDeletePartial": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
   "trashDeclined": "Rien n'a été mis à la corbeille.",
   "trashedPartialSnack": "{count} éléments sur {total} mis à la corbeille. Les autres n'ont pas bougé.",
   "@trashedPartialSnack": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},

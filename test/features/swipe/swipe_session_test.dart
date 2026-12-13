@@ -1,6 +1,9 @@
 import 'package:clean_gallery/core/database/app_database.dart';
+import 'package:clean_gallery/core/database/swipe_repository.dart';
 import 'package:clean_gallery/core/media/media_index.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/core/settings/app_settings.dart';
+import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/features/swipe/swipe_session.dart';
 import 'package:clean_gallery/features/swipe/swipe_source.dart';
@@ -29,9 +32,10 @@ void main() {
     ],
   );
 
-  ProviderContainer open() {
+  ProviderContainer open({AppSettings settings = const AppSettings()}) {
     final created = ProviderContainer(
       overrides: [
+        initialAppSettingsProvider.overrideWithValue(settings),
         appDatabaseProvider.overrideWithValue(db),
         mediaSourceProvider.overrideWithValue(media),
         permissionServiceProvider.overrideWithValue(FakePermissionService()),
@@ -163,5 +167,47 @@ void main() {
     expect(await container.read(swipeMonthsProvider.future), [
       (month: DateTime(2026), count: 4),
     ]);
+  });
+
+  group("Android's trash", () {
+    const system = AppSettings(trashDestination: TrashDestination.system);
+
+    Future<List<SwipeDecisionRow>> history() =>
+        container.read(swipeRepositoryProvider).decisions(all.key);
+
+    test('undo takes back its own decision, not the previous one', () async {
+      container = open(settings: system);
+      await session();
+      await notifier().decide(SwipeAction.keep); // photo 2
+      await notifier().decide(SwipeAction.trash); // photo 3, to Android
+      // Android took photo 3 out of the index: its row went by cascade.
+      expect(await history(), [(assetId: 2, action: SwipeAction.keep)]);
+
+      await notifier().undo();
+
+      expect(await history(), [(assetId: 2, action: SwipeAction.keep)]);
+      expect(bridge.trashRequests, [('3', true), ('3', false)]);
+      final again = open(settings: system);
+      final state = await session(again);
+      expect(state.done, 1);
+      expect(state.decided(SwipeAction.keep).single.id, '2');
+      expect(state.current!.id, '3');
+    });
+
+    test('a declined undo changes nothing', () async {
+      container = open(settings: system);
+      await session();
+      await notifier().decide(SwipeAction.keep);
+      await notifier().decide(SwipeAction.trash);
+      bridge.trashAnswers.add(false);
+
+      expect(await notifier().undo(), isFalse);
+
+      final state = await session();
+      expect(state.done, 2);
+      expect(state.returned, isNull);
+      expect(state.current!.id, '1');
+      expect(await history(), [(assetId: 2, action: SwipeAction.keep)]);
+    });
   });
 }

@@ -139,7 +139,7 @@ class MainActivity : FlutterActivity() {
             )
             "trashMedia" -> actions.trash(
                 MediaActions.Item.listFrom(call.argument("items")),
-                call.argument<Boolean>("trash") != false,
+                call.argument<Boolean>("trash") == true,
                 result,
             )
             "systemTrash" -> onWorker(result) { mediaIndex.trashed() }

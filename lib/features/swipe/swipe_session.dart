@@ -59,8 +59,10 @@ final class SwipeSessionState {
 /// times as needed.
 ///
 /// Decisions are saved in `swipe_history` as they are taken, so leaving
-/// and coming back resumes the session. Trashing goes through the app
-/// trash, so undoing restores the item. See `docs/features/swipe.md`.
+/// and coming back resumes the session. Trashing goes through the trash
+/// chosen in Settings (the app's or Android's), so undoing restores the
+/// item. With Android's trash the item leaves the index, which deletes its
+/// history row: undo removes the row of its own card, never another's. See `docs/features/swipe.md`.
 @riverpod
 class SwipeSession extends _$SwipeSession {
   /// Database writes, one after the other: an undo right after a swipe
@@ -143,15 +145,25 @@ class SwipeSession extends _$SwipeSession {
 
   /// Takes back the last decision: its card comes back on top, a trashed
   /// item is restored and a new favorite is unmarked.
-  Future<void> undo() async {
-    final last = await _takeBack();
-    if (last == null) return;
+  ///
+  /// Returns `false`, changing nothing, when the item is in Android's trash
+  /// and Android declined to take it out.
+  Future<bool> undo() async {
+    final decisions = state.value?.decisions;
+    if (decisions == null || decisions.isEmpty) return true;
     final actions = ref.read(mediaActionsProvider);
+    final next = decisions.last;
+    final inSystem =
+        next.action == SwipeAction.trash && actions.inSystemTrash(next.item.id);
+    // Android asks first: the card comes back only once it accepted.
+    if (inSystem && !await actions.restore([next.item.id])) return false;
+    final last = await _takeBack();
+    if (last == null) return true;
     switch (last.action) {
       case SwipeAction.keep:
         break;
       case SwipeAction.trash:
-        await actions.restore([last.item.id]);
+        if (!inSystem) await actions.restore([last.item.id]);
       case SwipeAction.favorite:
         if (!last.item.isFavorite) {
           try {
@@ -161,6 +173,7 @@ class SwipeSession extends _$SwipeSession {
           }
         }
     }
+    return true;
   }
 
   /// Brings the last decision's card back on top and forgets the decision;
@@ -177,7 +190,9 @@ class SwipeSession extends _$SwipeSession {
       ),
     );
     await _write(
-      () => ref.read(swipeRepositoryProvider).removeLast(source.key),
+      () => ref
+          .read(swipeRepositoryProvider)
+          .removeAsset(source.key, int.parse(last.item.id)),
     );
     return last;
   }

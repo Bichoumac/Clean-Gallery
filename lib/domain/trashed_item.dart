@@ -3,8 +3,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'trashed_item.freezed.dart';
 
-/// A media item in the app trash: hidden everywhere, still on disk until it
-/// is restored or deleted for good.
+/// A media item in the app trash or in Android's trash: hidden in the app,
+/// still on disk until it is restored or deleted for good.
 @freezed
 abstract class TrashedItem with _$TrashedItem {
   /// Creates a trash entry.

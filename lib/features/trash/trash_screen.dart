@@ -12,14 +12,14 @@ import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// The app trash, a grid like an album: items with the days left before
-/// deletion. A tap opens the item in the viewer; a long press selects, then
-/// taps toggle the selection, to restore or delete for good. Empty trash
-/// clears it all.
+/// The trash, a grid like an album: the app trash, and Android's trash
+/// when the user chose it in Settings, with the days left before deletion.
+/// A tap opens the item in the viewer; a long press selects, then taps
+/// toggle the selection, to restore or delete for good. Empty trash clears
+/// the app trash.
 class TrashScreen extends ConsumerStatefulWidget {
   /// Creates the trash screen.
   const TrashScreen({super.key});
@@ -105,18 +105,22 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       ),
     );
     if (!(confirmed ?? false)) return;
-    var done = false;
-    try {
-      done = await ref.read(mediaActionsProvider).deleteForever([
-        for (final entry in items) entry.item,
-      ]);
-    } on PlatformException {
-      // The system call failed: same as a declined prompt.
-    }
-    if (done) {
+    final gone = await ref.read(mediaActionsProvider).deleteItems([
+      for (final entry in items) entry.item,
+    ]);
+    if (gone == items.length) {
       _clearSelection();
     } else {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.trashDeleteDeclined)));
+      // Some chunks may have gone: say how many.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            gone == 0
+                ? l10n.trashDeleteDeclined
+                : l10n.trashDeletePartial(gone, items.length),
+          ),
+        ),
+      );
     }
   }
 

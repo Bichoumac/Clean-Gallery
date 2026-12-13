@@ -11,6 +11,7 @@ import 'package:clean_gallery/core/database/slideshow_repository.dart';
 import 'package:clean_gallery/core/database/swipe_repository.dart';
 import 'package:clean_gallery/core/database/trash_repository.dart';
 import 'package:clean_gallery/core/database/user_album_repository.dart';
+import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/memory.dart';
@@ -157,10 +158,19 @@ Stream<List<TrashedItem>> trashItems(Ref ref) =>
 
 /// Items in Android's trash ([ADR 0037](docs/decisions/0037-use-the-system-trash.md)),
 /// read from MediaStore each time the provider is read again: after a sync
-/// and after every trash, restore or delete. Empty when the platform
-/// refuses the query (e.g. no media permission).
+/// and after every trash, restore or delete.
+///
+/// Empty unless the user chose Android's trash in Settings: with the
+/// default, the Trash shows the app trash only, as before. Also empty when
+/// the platform refuses the query (e.g. no media permission).
 @riverpod
 Future<List<TrashedItem>> systemTrashItems(Ref ref) async {
+  final chosen = ref.watch(
+    appSettingsControllerProvider.select(
+      (s) => s.trashDestination == TrashDestination.system,
+    ),
+  );
+  if (!chosen) return const [];
   try {
     return await ref.watch(mediaSourceProvider).systemTrash();
   } on PlatformException {

@@ -47,7 +47,7 @@ flowchart TD
 
 - **Oldest first**, in every source (the product owner's choice, 2026-10-27): old photos are the most often forgotten.
 - **One session per source.** Each decision is saved at once (`swipe_history`: session key, order, item, action); a session shows the items of its source not decided yet and not in the trash. Items added since the last visit join the session; items trashed elsewhere leave it.
-- **Trash** goes through the trash chosen in Settings ([trash.md](trash.md#two-trashes)), like every delete; the item can be restored from there. With Android's trash the system asks first: if the user declines, the card comes back and a snackbar says nothing was moved.
+- **Trash** goes through the trash chosen in Settings ([trash.md](trash.md#two-trashes)), like every delete; the item can be restored from there. With Android's trash the system asks first: if the user declines, the card comes back and a snackbar says nothing was moved. **Undo** of such a trash asks Android to take the item out (a second prompt); if Android declines, nothing changes (the card does not come back) and a snackbar says nothing was restored. Undo removes the history row of its own card by asset id: Android's trash removes the item's row from the index, which deletes its history row, and the previous decision must stay.
 - **Undo** removes the last row of the session and reverses its effect. Writes to `swipe_history` run one after the other, so an undo right after a swipe removes that swipe.
 - **Start over** forgets the session's decisions; trashed items stay in the trash and do not come back.
 - Videos show their thumbnail with a play icon; they are not played.

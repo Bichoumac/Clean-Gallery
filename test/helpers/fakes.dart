@@ -93,6 +93,10 @@ class FakePlatformBridge implements PlatformBridge {
   /// Ids passed to [deletePermanently], per call.
   final deleteRequests = <List<String>>[];
 
+  /// Answers of [deletePermanently], in order; once used up,
+  /// [acceptRequests] decides.
+  final deleteAnswers = <bool>[];
+
   /// Makes [deletePermanently] throw a `PlatformException`.
   bool throwOnDelete = false;
 
@@ -158,7 +162,7 @@ class FakePlatformBridge implements PlatformBridge {
   Future<bool> deletePermanently(List<MediaItem> items) async {
     deleteRequests.add([for (final i in items) i.id]);
     if (throwOnDelete) throw PlatformException(code: 'delete_failed');
-    return acceptRequests;
+    return deleteAnswers.isEmpty ? acceptRequests : deleteAnswers.removeAt(0);
   }
 
   @override
