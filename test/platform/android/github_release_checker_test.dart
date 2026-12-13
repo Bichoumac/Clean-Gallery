@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:clean_gallery/platform/android/github_release_checker.dart';
@@ -45,6 +44,13 @@ void main() {
   });
 
   group('GithubReleaseChecker', () {
+    test('asks the real GitHub API over https by default', () {
+      expect(
+        GithubReleaseChecker().baseUrl,
+        Uri.parse('https://api.github.com'),
+      );
+    });
+
     test('returns the tag of the latest release', () async {
       final checker = await serve(
         (request) => reply(request, 200, '{"tag_name":"v1.2.0","id":7}'),
@@ -122,16 +128,26 @@ void main() {
       });
     }
 
-    test('a body over the size cap is skipped', () async {
-      final big = jsonEncode({'tag_name': 'v1.0.0', 'body': 'x' * 5000});
-      final checker = await serve(
-        (request) => reply(request, 200, big),
-        maxBytes: 1024,
-      );
+    test('a declared length over the cap is skipped at once', () async {
+      // Declares a huge body, sends a valid start and stalls: only the
+      // Content-Length check can reject it before the timeout.
+      final release = Completer<void>();
+      final checker = await serve((request) async {
+        request.response
+          ..contentLength = 1000000
+          ..write('{"tag_name":"v1.0.0"}');
+        await request.response.flush();
+        await release.future;
+      }, maxBytes: 1024);
+      addTearDown(() {
+        if (!release.isCompleted) release.complete();
+      });
+      final watch = Stopwatch()..start();
       await expectLater(checker.latestReleaseTag(), throwsException);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
 
-    test('a body over the cap without a length is skipped', () async {
+    test('a body over the cap without a declared length is skipped', () async {
       final checker = await serve((request) async {
         request.response.headers.chunkedTransferEncoding = true;
         request.response.write('{"tag_name":"v1.0.0","pad":"');
