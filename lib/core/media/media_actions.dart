@@ -22,6 +22,37 @@ part 'media_actions.g.dart';
 @Riverpod(keepAlive: true)
 MediaActions mediaActions(Ref ref) => MediaActions(ref);
 
+/// What a call of [MediaActions.trash] moved, and to which trash: the token
+/// that undoes it ([MediaActions.undoTrash]).
+@immutable
+final class TrashToken {
+  /// Creates the token of [items] moved to [destination].
+  const TrashToken({required this.destination, required this.items});
+
+  /// An empty token: nothing moved.
+  const TrashToken.none()
+    : destination = TrashDestination.app,
+      items = const [];
+
+  /// The trash the items went to.
+  final TrashDestination destination;
+
+  /// The items that were moved.
+  final List<MediaItem> items;
+
+  /// Ids of [items].
+  List<String> get ids => [for (final item in items) item.id];
+
+  /// Whether nothing was moved (Android's trash was declined).
+  bool get isEmpty => items.isEmpty;
+
+  /// Whether something was moved.
+  bool get isNotEmpty => items.isNotEmpty;
+
+  /// How many items were moved.
+  int get length => items.length;
+}
+
 /// See [mediaActions].
 final class MediaActions {
   /// Creates the actions; [_ref] reads services and refreshes lists.
@@ -29,39 +60,32 @@ final class MediaActions {
 
   final Ref _ref;
 
-  /// Items trashed in Android's trash during this session, by id: what an
-  /// Undo needs to take them out again.
-  final _systemTrashed = <String, MediaItem>{};
-
   /// Most items sent to Android in one request. Android 16 and higher
   /// refuses more than 2000; a larger batch goes in several requests.
   static const systemRequestChunk = 1000;
 
-  /// Moves [items] to the trash chosen in Settings and returns the items
-  /// that were moved.
+  /// Moves [items] to the trash chosen in Settings and returns the token of
+  /// what was moved, for [undoTrash].
   ///
   /// The app trash (the default) records them for the retention set in
   /// Settings and takes all of them. Android's trash asks the system, one
   /// request per [systemRequestChunk] items, and takes out of the library
   /// only what the user accepted: a declined or failed request stops the
-  /// batch, so the result can be shorter than [items] (or empty).
-  Future<List<MediaItem>> trash(List<MediaItem> items) async {
+  /// batch, so the token can hold fewer items than [items] (or none).
+  Future<TrashToken> trash(List<MediaItem> items) async {
     final settings = _ref.read(appSettingsControllerProvider);
     if (_ref.read(trashDestinationInUseProvider) == TrashDestination.app) {
       await _ref
           .read(trashRepositoryProvider)
           .trash(items, retentionDays: settings.trashRetentionDays);
-      return items;
+      return TrashToken(destination: TrashDestination.app, items: items);
     }
     final moved = <MediaItem>[];
     for (final chunk in _chunks(items)) {
       if (!await _systemRequest(chunk, trash: true)) break;
       moved.addAll(chunk);
     }
-    if (moved.isEmpty) return moved;
-    for (final item in moved) {
-      _systemTrashed[item.id] = item;
-    }
+    if (moved.isEmpty) return const TrashToken.none();
     // Like a sync would: the index no longer lists them. Albums, groups
     // and slideshows keep their rows (no foreign key on the item).
     await _ref.read(mediaIndexRepositoryProvider).remove([
@@ -70,31 +94,24 @@ final class MediaActions {
     _ref
       ..invalidate(systemTrashItemsProvider)
       ..read(mediaIndexProvider.notifier).changed();
-    return moved;
+    return TrashToken(destination: TrashDestination.system, items: moved);
   }
 
-  /// Whether the item [id] was moved to Android's trash in this session.
-  bool inSystemTrash(String id) => _systemTrashed.containsKey(id);
+  /// Takes back what [token] moved, from the trash it went to. Returns
+  /// `false` when the user declined Android's request.
+  Future<bool> restore(TrashToken token) async =>
+      await undoTrash(token) == token.length;
 
-  /// Takes the items with [ids] out of the trash they went to in this
-  /// session, and brings back what Android's trash held. Returns `false`
-  /// when the user declined Android's request.
-  Future<bool> restore(Iterable<String> ids) async =>
-      await undoTrash(ids) == ids.length;
-
-  /// Like [restore], and returns how many items came back: fewer than
-  /// [ids] when a request to Android was declined (the batch stops there).
-  Future<int> undoTrash(Iterable<String> ids) async {
-    final system = [for (final id in ids) ?_systemTrashed[id]];
-    final app = [
-      for (final id in ids)
-        if (!_systemTrashed.containsKey(id)) id,
-    ];
-    if (app.isNotEmpty) {
-      await _ref.read(trashRepositoryProvider).restore(app);
+  /// Like [restore], and returns how many items came back: fewer than the
+  /// token holds when a request to Android was declined (the batch stops
+  /// there).
+  Future<int> undoTrash(TrashToken token) async {
+    if (token.isEmpty) return 0;
+    if (token.destination == TrashDestination.app) {
+      await _ref.read(trashRepositoryProvider).restore(token.ids);
+      return token.length;
     }
-    if (system.isEmpty) return app.length;
-    return app.length + (await _restoreFromSystem(system)).length;
+    return (await _restoreFromSystem(token.items)).length;
   }
 
   /// Restores trash [entries] of either trash (the Trash screen and the
@@ -124,9 +141,6 @@ final class MediaActions {
       back.addAll(chunk);
     }
     if (back.isEmpty) return back;
-    for (final item in back) {
-      _systemTrashed.remove(item.id);
-    }
     await _ref.read(mediaIndexProvider.notifier).sync();
     _ref.invalidate(systemTrashItemsProvider);
     return back;
@@ -221,7 +235,6 @@ final class MediaActions {
       await _ref.read(userAlbumRepositoryProvider).forget(ids);
       await _ref.read(manualGroupRepositoryProvider).forget(ids);
       await _ref.read(slideshowRepositoryProvider).forget(ids);
-      ids.forEach(_systemTrashed.remove);
       _ref
         ..invalidate(systemTrashItemsProvider)
         ..read(mediaIndexProvider.notifier).changed();
@@ -250,8 +263,8 @@ Future<void> trashWithUndo(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final actions = ref.read(mediaActionsProvider);
-  final moved = await actions.trash(items);
-  if (moved.isEmpty) {
+  final token = await actions.trash(items);
+  if (token.isEmpty) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.trashDeclined)));
@@ -264,15 +277,15 @@ Future<void> trashWithUndo(
         // With an action, it would stay until closed.
         persist: false,
         content: Text(
-          moved.length == items.length
-              ? l10n.trashedSnack(moved.length)
-              : l10n.trashedPartialSnack(moved.length, items.length),
+          token.length == items.length
+              ? l10n.trashedSnack(token.length)
+              : l10n.trashedPartialSnack(token.length, items.length),
         ),
         action: SnackBarAction(
           label: l10n.actionUndo,
           onPressed: () async {
-            final back = await actions.undoTrash([for (final i in moved) i.id]);
-            if (back < moved.length) {
+            final back = await actions.undoTrash(token);
+            if (back < token.length) {
               // Android declined (some or all): the rest is still in its
               // trash.
               messenger
@@ -282,7 +295,7 @@ Future<void> trashWithUndo(
                     content: Text(
                       back == 0
                           ? l10n.trashRestoreDeclined
-                          : l10n.restoredPartialSnack(back, moved.length),
+                          : l10n.restoredPartialSnack(back, token.length),
                     ),
                   ),
                 );

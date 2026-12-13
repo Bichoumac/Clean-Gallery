@@ -151,7 +151,7 @@ void main() {
     answer.complete(true);
     final moved = await pending;
     await tester.pumpAndSettle();
-    expect(moved.map((i) => i.id), ['1']);
+    expect(moved.ids, ['1']);
     expect(shownIds(tester), ['2', '3']);
   });
 
@@ -514,6 +514,68 @@ void main() {
     expect(media.systemTrashReads, 0);
   });
 
+  testApp('an item in both trashes shows once, the Android entry first '
+      '(item 6)', (tester) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    await TrashRepository(db).trash([testItem(1)], retentionDays: 30);
+    final media = source()
+      ..systemTrashed = [
+        TrashedItem(
+          item: testItem(1),
+          trashedAt: now,
+          expiresAt: now.add(const Duration(days: 12)),
+          originalFolder: 'Camera',
+          inSystemTrash: true,
+        ),
+      ];
+    await pumpTestApp(
+      tester,
+      media: media,
+      database: db,
+      settings: system,
+      overrides: enabled,
+    );
+    await openTrash(tester);
+
+    expect(shownIds(tester), ['1']);
+    final entries = containerOf(tester).read(trashContentsProvider).value!;
+    expect(entries.map((e) => e.item.id), ['1']);
+    expect(entries.single.inSystemTrash, isTrue);
+  });
+
+  testApp('Undo restores from the trash it came from, not the session '
+      '(item 7)', (tester) async {
+    final db = inMemoryDatabase();
+    addTearDown(db.close);
+    final media = source();
+    final bridge = androidBridge(media);
+    await pumpTestApp(
+      tester,
+      media: media,
+      bridge: bridge,
+      database: db,
+      settings: system,
+      overrides: enabled,
+    );
+    final container = containerOf(tester);
+    final actions = container.read(mediaActionsProvider);
+    // Photo 1 goes to Android's trash, comes back by another app, then goes
+    // to the app trash after the setting changed.
+    await actions.trash([testItem(1)]);
+    await container
+        .read(appSettingsControllerProvider.notifier)
+        .setTrashDestination(TrashDestination.app);
+    final second = await actions.trash([testItem(1)]);
+    expect(await TrashRepository(db).trashedIds(), {'1'});
+    bridge.trashRequests.clear();
+
+    await actions.undoTrash(second);
+
+    expect(bridge.trashRequests, isEmpty);
+    expect(await TrashRepository(db).trashedIds(), isEmpty);
+  });
+
   testApp('Undo of more than 1000 items says how many came back', (
     tester,
   ) async {
@@ -527,10 +589,10 @@ void main() {
     final actions = containerOf(tester).read(mediaActionsProvider);
     final batch = [for (var id = 1; id <= 1500; id++) testItem(id)];
     final moved = await actions.trash(batch);
-    expect(moved, hasLength(1500));
+    expect(moved.length, 1500);
 
     bridge.trashAnswers.addAll([true, false]);
-    final back = await actions.undoTrash([for (final i in moved) i.id]);
+    final back = await actions.undoTrash(moved);
 
     expect(back, 1000);
   });

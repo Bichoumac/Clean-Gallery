@@ -100,6 +100,46 @@ void main() {
     expect(shownName(tester), 'IMG_2.jpg');
   });
 
+  testApp('large text makes the strip short on a screen that is tall enough '
+      'at the normal size (item 8)', (tester) async {
+    await pumpTestApp(tester, media: source());
+    // 800x700 dp: 500 dp are enough at the normal text size.
+    tester.view.physicalSize = const Size(2400, 2100);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(thumbsRow, findsNothing);
+  });
+
+  testApp('the room under the top inset decides, not the screen height '
+      '(item 8)', (tester) async {
+    await pumpTestApp(tester, media: source());
+    // 800x540 dp with a 60 dp status bar: 480 dp are left.
+    tester.view
+      ..physicalSize = const Size(2400, 1620)
+      ..padding = const FakeViewPadding(top: 180)
+      ..viewPadding = const FakeViewPadding(top: 180);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(thumbsRow, findsNothing);
+  });
+
+  testApp('a tall screen at a large text size draws the strip without '
+      'overflow (item 8)', (tester) async {
+    await pumpTestApp(tester, media: source());
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testApp('a photo outside any group has no strip', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 1);

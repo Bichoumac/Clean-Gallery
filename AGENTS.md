@@ -2,7 +2,7 @@
 
 Entry point for AI assistants working on Clean Gallery. Read this first, then follow the links to `docs/` for depth.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-13 — Issue #41
 
 ## Project summary
 

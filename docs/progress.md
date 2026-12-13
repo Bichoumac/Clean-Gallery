@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-13 — Issue #41
 
 ## Milestones
 
@@ -31,6 +31,7 @@ Last updated: 2026-12-13 — Issue #28
 | — | Issue #27 (opt-in weekly check for a newer release) | Branch `feat/issue-27-opt-in-release-check`, PR #36, see [below](#issue-27-opt-in-check-for-new-releases) |
 | — | Issue #30 (undo snackbar over the top bar in landscape with a group strip) | Branch `fix/issue-30-strip-landscape-snackbar`, PR #38, see [below](#issue-30-group-strip-on-short-screens) |
 | — | Issue #31 (group strip refreshed after a trash) | Branch `fix/issue-31-strip-refresh-after-trash`, PR #39, see [below](#issue-31-group-strip-after-a-trash) |
+| — | Issue #41 (follow-ups of the viewer strip and the trash) | Branch `fix/followups-viewer-trash`, see [below](#issue-41-follow-ups-of-the-viewer-strip-and-the-trash) |
 | — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
@@ -554,9 +555,8 @@ Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), f
 
 - **Done**: after a trash from the action bar (or a purge or sync that shrinks the list), the viewer looks the group up again for the photo now shown, so its strip shows (or is gone) at once instead of after a swipe. A move to a photo of the strip keeps the strip and its marks; the lookup counter still guards against a stale manual reload ([features/viewer.md](features/viewer.md#group-strip)).
 - **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (strip right after a trash for a group of two and of three, none outside a group) and [viewer_snackbar_test.dart](../test/features/viewer/viewer_snackbar_test.dart) (the snackbar clears the strip that now shows at once). Review round: the strip now takes over the photo a Trash from the strip lands on, so a later trash looks the group up again; guard tests added in [manual_group_flow_test.dart](../test/features/duplicates/manual_group_flow_test.dart). On a device: not yet checked (item 46d of [testing.md](testing.md)).
-- **Hidden for now** (product owner): `systemTrashEnabled = false` hides the setting until the device checks pass; swipe Undo ignores a second tap while running; a partly declined Undo of more than 1,000 items says "N of M restored".
 - **Review fixes**: a next photo to sort that takes the trashed photo's place (no page change) now becomes the photo the strip is looked up for; a next photo to sort that the viewer does not list is no longer set as a pending target (it blocked the lookup for the rest of the visit).
-- **Left for follow-up**: after an action-bar trash of a strip member, that member stays listed as active in the strip. Product question (not changed): after a Trash from the strip with nothing left to sort, the landing photo keeps the old group's strip (for Undo) instead of showing its own group.
+- **Left for follow-up** (done in [issue #41](#issue-41-follow-ups-of-the-viewer-strip-and-the-trash)): after an action-bar trash of a strip member, that member stayed listed as active in the strip. Product question (not changed): after a Trash from the strip with nothing left to sort, the landing photo keeps the old group's strip (for Undo) instead of showing its own group.
 
 ## Issue #28: Android's trash
 
@@ -566,7 +566,16 @@ Reported in [issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31), f
 - **Choices the ADR left open**: *Empty trash* leaves Android's trash alone (own button); items trashed by other apps are listed when Android's trash is chosen (the default shows the app trash only); chunks of 1,000 (delete for good is chunked the same way); a declined chunk stops the batch; items trashed in Android leave the index at once (as a sync would) and come back with a sync after a restore.
 - **Tests**: [system_trash_test.dart](../test/features/trash/system_trash_test.dart), [system_trash_strip_test.dart](../test/features/viewer/system_trash_strip_test.dart) and the Android's-trash group of `swipe_session_test.dart`.
 - **Review fixes**: Android's trash shows only when chosen (default unchanged); the swipe Undo removes its own history row; declined take-outs change nothing and say so; delete for good reports partial success; `trashMedia` needs an explicit `trash: true`.
+- **Hidden for now** (product owner): `systemTrashEnabled = false` hides the setting until the device checks pass (a test now asserts it, issue #41); swipe Undo ignores a second tap while an Android prompt is open (only then since issue #41); a partly declined Undo of more than 1,000 items says "N of M restored".
 - **Not verified**: the Samsung and Xiaomi device checks and the thumbnail, video and delete behaviours of trashed items are open ([testing.md](testing.md#issue-28--androids-trash-to-verify-on-a-device)). The 2026-10-25 trash decision above is superseded.
+
+## Issue #41: follow-ups of the viewer strip and the trash
+
+[Issue #41](https://github.com/Bichoumac/Clean-Gallery/issues/41) collects the follow-ups of the reviews of PRs #29 to #40. Branch `fix/followups-viewer-trash`.
+
+- **Done**, one fix and one test each (the tests failed before the fix): (1) a pending target is forgotten on a swipe, and when the photo shown changes on its own while the list never shows it; (2) after a Trash from the strip the move to the next photo waits until the list no longer holds the trashed photo; (3) after an action-bar trash of a strip member the strip goes on without it (right count, marks kept), or is looked up again when fewer than two remain; (4) the double-Undo guard of the swipe screen covers only the Android's-trash path; (5) Restore in the viewer opened from the Trash reads both trashes again when the entry is not in the list, and says "This item is no longer in the Trash." instead of "Nothing was restored."; (6) an item in both trashes shows once, as Android's entry; (7) `MediaActions.trash` returns a `TrashToken` (destination and items) and `undoTrash` and `restore` take it, instead of a session-wide map; (8) the strip is short when the room under the top inset is under 500 dp times the text scale (1 to 1.5), and the thumbnails row grows with the text so it no longer overflows; (9) the dead `_keepMarks` reset of the "photo shown changed" branch is gone (the one of a swipe is not dead and stays); (10) a test asserts `systemTrashEnabled` is false; (11) the "Hidden for now" bullet is under the #28 section, and the rows of the #28 table of [testing.md](testing.md) are in order.
+- **Product decisions, unchanged and documented**: after a strip Trash with nothing left to sort, the strip keeps the old group for Undo and the photo's own group shows after the next change of the photo shown ([features/viewer.md](features/viewer.md#group-strip)); slideshows keep their rows for items a sync removes from the index (as albums do) and forget them only on delete for good ([features/slideshow.md](features/slideshow.md)).
+- **Not done**: the device checks of the issue (owner, on the phone), among them the "wrong landing photo" check of item 2: the test reproduces it with a busy database, the device still has to confirm.
 
 ## Open questions
 

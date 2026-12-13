@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/core/settings/app_settings.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/domain/media_item.dart';
@@ -128,8 +129,11 @@ class SwipeSession extends _$SwipeSession {
       case SwipeAction.keep:
         return true;
       case SwipeAction.trash:
-        final moved = await actions.trash([item]);
-        if (moved.isNotEmpty) return true;
+        final token = await actions.trash([item]);
+        if (token.isNotEmpty) {
+          _tokens[item.id] = token;
+          return true;
+        }
         // Android's trash was declined: the card comes back.
         await _takeBack();
         return false;
@@ -148,8 +152,17 @@ class SwipeSession extends _$SwipeSession {
   ///
   /// Returns `false`, changing nothing, when the item is in Android's trash
   /// and Android declined to take it out.
-  Future<bool> undo() async {
-    // A second tap while an Undo runs would ask Android twice.
+  Future<bool> undo() {
+    final last = state.value?.decisions.lastOrNull;
+    final system = last != null && _tokenOf(last)?.destination == _android;
+    // Android asks before it takes an item out: a second tap while that
+    // question is open would ask twice. The app's trash needs no guard, a
+    // quick second Undo takes back the decision before.
+    if (!system) return _undo();
+    return _guardedUndo();
+  }
+
+  Future<bool> _guardedUndo() async {
     if (_undoing) return true;
     _undoing = true;
     try {
@@ -161,22 +174,41 @@ class SwipeSession extends _$SwipeSession {
 
   bool _undoing = false;
 
+  static const TrashDestination _android = TrashDestination.system;
+
+  /// What each trashed card of this session went to, by item id: the token
+  /// that undoes that decision.
+  final _tokens = <String, TrashToken>{};
+
+  /// The token of a trash [decision], or `null` for another action. A
+  /// decision without a token (resumed from an earlier visit) went to the
+  /// app trash.
+  TrashToken? _tokenOf(SwipeDecision decision) =>
+      decision.action == SwipeAction.trash
+      ? _tokens[decision.item.id] ??
+            TrashToken(
+              destination: TrashDestination.app,
+              items: [decision.item],
+            )
+      : null;
+
   Future<bool> _undo() async {
     final decisions = state.value?.decisions;
     if (decisions == null || decisions.isEmpty) return true;
     final actions = ref.read(mediaActionsProvider);
     final next = decisions.last;
-    final inSystem =
-        next.action == SwipeAction.trash && actions.inSystemTrash(next.item.id);
+    final token = _tokenOf(next);
+    final inSystem = token?.destination == _android;
     // Android asks first: the card comes back only once it accepted.
-    if (inSystem && !await actions.restore([next.item.id])) return false;
+    if (inSystem && !await actions.restore(token!)) return false;
     final last = await _takeBack();
     if (last == null) return true;
     switch (last.action) {
       case SwipeAction.keep:
         break;
       case SwipeAction.trash:
-        if (!inSystem) await actions.restore([last.item.id]);
+        if (!inSystem) await actions.restore(_tokenOf(last)!);
+        _tokens.remove(last.item.id);
       case SwipeAction.favorite:
         if (!last.item.isFavorite) {
           try {

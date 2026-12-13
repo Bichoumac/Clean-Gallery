@@ -192,11 +192,22 @@ Future<List<TrashedItem>> systemTrashItems(Ref ref) async {
 /// What the Trash screen shows: the app trash, then Android's trash.
 ///
 /// Android's trash never blocks the list: until it is read, only the app
-/// trash shows.
+/// trash shows. An item in both (limited access, or between an outside trash
+/// and the next sync) shows once, as Android's entry, which is the one to
+/// restore.
 @riverpod
 AsyncValue<List<TrashedItem>> trashContents(Ref ref) {
-  final system = ref.watch(systemTrashItemsProvider).value;
-  return ref.watch(trashItemsProvider).whenData((app) => [...app, ...?system]);
+  final system = ref.watch(systemTrashItemsProvider).value ?? const [];
+  final inSystem = {for (final entry in system) entry.item.id};
+  return ref
+      .watch(trashItemsProvider)
+      .whenData(
+        (app) => [
+          for (final entry in app)
+            if (!inSystem.contains(entry.item.id)) entry,
+          ...system,
+        ],
+      );
 }
 
 /// Platform-specific features. Overridden in tests with a fake.

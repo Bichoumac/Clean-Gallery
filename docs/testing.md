@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-13 — Issue #41
 
 ## Commands
 
@@ -170,9 +170,9 @@ To replay onboarding, clear the app data: `adb shell pm clear com.bichoumac.clea
 | 9 | *Restore*, then *Delete for good* on another | any | Restore: prompt, back in the library. Delete for good: whether `createDeleteRequest` accepts an item already in Android's trash. |
 | 10 | *Empty Android's trash* | any | Confirmation, then prompt(s); only Android's items go. *Empty trash* leaves them. |
 | 11 | Trash 1,500 photos from a selection | 16 | Two prompts of 1,000 and 500 items; no crash. |
+| 12 | Build the debug APK | any | The Kotlin changes (`trashMedia`, `systemTrash`) compile: `flutter build apk --debug` succeeds (checked in the fix commit); their behaviour is still to check on a device. |
 | 13 | Trash from the swipe screen, then *Undo* (twice quickly), then decline the prompt once | any | Undo asks Android to take it out (a second prompt), the double tap sends one request; when declined, the card does not come back and "Nothing was restored." shows. |
 | 14 | Undo a trash of more than 1,000 photos and decline the second prompt | 16 | "N of M items restored." |
-| 12 | Build the debug APK | any | The Kotlin changes (`trashMedia`, `systemTrash`) compile: `flutter build apk --debug` succeeds (checked in the fix commit); their behaviour is still to check on a device. |
 
 ### Issue #19 and blurry thumbnails — to verify on a device
 
