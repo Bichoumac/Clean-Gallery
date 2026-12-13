@@ -379,7 +379,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       ),
     );
     if (!(confirmed ?? false)) return;
-    final done = await ref.read(mediaActionsProvider).deleteForever([item]);
+    var done = false;
+    try {
+      done = await ref.read(mediaActionsProvider).deleteForever([item]);
+    } on PlatformException {
+      // The system call failed: same as a declined prompt.
+    }
     if (!done) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.trashDeleteDeclined)));
     }

@@ -266,7 +266,7 @@
   "infoDateFile": "File date",
   "infoName": "Name",
   "infoPath": "Path",
-  "infoTrashDaysLeft": "{count, plural, =0{Deleted for good today} =1{1 day left before deletion} other{{count} days left before deletion}}",
+  "infoTrashDaysLeft": "{count, plural, =0{Expires today} =1{1 day left before deletion} other{{count} days left before deletion}}",
   "@infoTrashDaysLeft": {"placeholders": {"count": {"type": "int"}}},
   "infoSize": "Size",
   "infoResolution": "Resolution",

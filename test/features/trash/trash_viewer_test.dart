@@ -145,6 +145,8 @@ void main() {
       expect(find.byTooltip('Restore'), findsOneWidget);
       expect(find.byTooltip('Delete for good'), findsOneWidget);
       expect(find.byTooltip('Details'), findsOneWidget);
+      expect(find.byTooltip('Add to favorites'), findsOneWidget);
+      expect(find.byTooltip('Add to album'), findsOneWidget);
       expect(find.byTooltip('Share'), findsNothing);
       expect(find.byTooltip('Edit'), findsNothing);
       expect(find.byTooltip('Move to trash'), findsNothing);
@@ -277,6 +279,85 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ViewerScreen), findsNothing);
       expect(find.text('Nothing to throw away'), findsOneWidget);
+    });
+  });
+
+  group('Restore and robustness', () {
+    testApp('Restore from the viewer touches no file; the item is back', (
+      tester,
+    ) async {
+      final bridge = FakePlatformBridge();
+      final db = await trashed([1, 2, 3]);
+      await pumpTestApp(tester, media: source(), database: db, bridge: bridge);
+      expect(shownIds(tester), ['4', '5']);
+      await openTrash(tester);
+      await tester.tap(find.byType(MediaThumbnail).at(0));
+      await tester.pumpAndSettle();
+      expect(find.text('IMG_3.jpg'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Restore'));
+      await tester.pumpAndSettle();
+      expect(bridge.deleteRequests, isEmpty);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(shownIds(tester), ['2', '1']);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Camera'));
+      await tester.pumpAndSettle();
+      expect(shownIds(tester), ['3', '4', '5']);
+      expect(bridge.deleteRequests, isEmpty);
+    });
+
+    testApp('Restore from the selection touches no file; the items are back', (
+      tester,
+    ) async {
+      final bridge = FakePlatformBridge();
+      final db = await trashed([1, 2, 3]);
+      await pumpTestApp(tester, media: source(), database: db, bridge: bridge);
+      await openTrash(tester);
+      await tester.longPress(find.byType(MediaThumbnail).at(0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(MediaThumbnail).at(2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Restore'));
+      await tester.pumpAndSettle();
+      expect(bridge.deleteRequests, isEmpty);
+      expect(shownIds(tester), ['2']);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Camera'));
+      await tester.pumpAndSettle();
+      expect(shownIds(tester), ['1', '3', '4', '5']);
+      expect(bridge.deleteRequests, isEmpty);
+    });
+
+    testApp('a failing system call keeps the item and says so', (tester) async {
+      final bridge = FakePlatformBridge()..throwOnDelete = true;
+      await openViewer(tester, bridge: bridge);
+      await tester.tap(find.byTooltip('Delete for good'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing was deleted.'), findsOneWidget);
+      expect(find.text('IMG_3.jpg'), findsOneWidget);
+    });
+
+    testApp('Empty trash with a failing system call keeps the items', (
+      tester,
+    ) async {
+      final bridge = FakePlatformBridge()..throwOnDelete = true;
+      final db = await trashed([1, 2]);
+      await pumpTestApp(tester, media: source(), database: db, bridge: bridge);
+      await openTrash(tester);
+      await tester.tap(find.text('Empty trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing was deleted.'), findsOneWidget);
+      expect(shownIds(tester), ['2', '1']);
     });
   });
 }

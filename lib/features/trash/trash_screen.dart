@@ -11,6 +11,7 @@ import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -101,9 +102,14 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       ),
     );
     if (!(confirmed ?? false)) return;
-    final done = await ref.read(mediaActionsProvider).deleteForever([
-      for (final entry in items) entry.item,
-    ]);
+    var done = false;
+    try {
+      done = await ref.read(mediaActionsProvider).deleteForever([
+        for (final entry in items) entry.item,
+      ]);
+    } on PlatformException {
+      // The system call failed: same as a declined prompt.
+    }
     if (done) {
       _clearSelection();
     } else {
