@@ -2,7 +2,7 @@
 
 The app's own trash: every delete in Clean Gallery lands here first, and items are deleted from the device only after the retention period, with the user's confirmation.
 
-Last updated: 2026-12-13 — Issue #26
+Last updated: 2026-12-13 — Fixes
 
 ## Purpose
 
@@ -15,7 +15,7 @@ Deleting from the viewer, a selection or (later) cleanup tools never removes a f
 3. **Tap** a trashed item to open it full screen in the [viewer](viewer.md#opened-from-the-trash), with swipe, zoom and the details panel. The viewer shows only trashed items, and the days left are in its details panel.
 4. **Long press** an item to select it. Then taps toggle the selection, as in the albums, and the selection bar offers **Restore** or **Delete for good**. **Empty trash** stays at the top.
 5. **Delete for good** (from the selection or from the viewer): the app asks for confirmation, then Android shows one system confirmation for the whole batch (none with "Media management"). There is no *Undo*.
-6. **Restore** from the viewer: the item leaves the trash and returns to the library, a snackbar says so, and the viewer follows the trash list: it shows the next trashed item (the previous one when the last was restored) and closes when the trash is empty. **Delete for good** from the viewer behaves the same after the confirmation.
+6. **Restore** from the viewer: the item leaves the trash and returns to the library, a snackbar says so, and the viewer follows the trash list (the item shown, not its position: an earlier item leaving the trash does not skip one): it shows the next trashed item (the previous one when the last was restored) and closes when the trash is empty. **Delete for good** from the viewer behaves the same after the confirmation.
 7. **Expiry**: once a day, at launch or when the app comes back to the foreground, expired items are offered for deletion.
 
 ```mermaid

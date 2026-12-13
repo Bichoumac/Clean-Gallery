@@ -202,6 +202,31 @@ void main() {
       expect(shownIds(tester), ['3', '1']);
     });
 
+    testApp('an earlier item leaving the trash keeps the item shown', (
+      tester,
+    ) async {
+      final db = await trashed([1, 2, 3]);
+      await pumpTestApp(tester, media: source(), database: db);
+      await openTrash(tester);
+      // The trash lists 3, 2, 1: open the middle one.
+      await tester.tap(find.byType(MediaThumbnail).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('IMG_2.jpg'), findsOneWidget);
+
+      // The first one is purged while the viewer is open.
+      await TrashRepository(db).forget(['3']);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(find.text('IMG_2.jpg'), findsOneWidget);
+      expect(find.text('IMG_1.jpg'), findsNothing);
+
+      // Swiping still reaches the item after it.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('IMG_1.jpg'), findsOneWidget);
+    });
+
     testApp('Restore on the last item shows the previous one', (tester) async {
       await openViewer(tester, index: 2);
       expect(find.text('IMG_1.jpg'), findsOneWidget);

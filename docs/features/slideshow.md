@@ -2,7 +2,7 @@
 
 Full-screen slideshows of an album, a selection, a period or a memory, with a crossfade or a slow zoom, muted videos and music; saved on the user's tap to play again.
 
-Last updated: 2026-11-05 — Milestone M11
+Last updated: 2026-12-13 — Fixes
 
 ## Purpose
 
@@ -75,7 +75,7 @@ Controls with a thin position bar, a large title and round glass buttons ([mocku
 | `AppSettings.slideshowOptions` | [app_settings.dart](../../lib/core/settings/app_settings.dart) | The defaults (`slideshow_options` key). |
 | `MusicPlayer`, `PlatformBridge.setKeepScreenOn` | [music_player.dart](../../lib/platform/music_player.dart), [platform_bridge.dart](../../lib/platform/platform_bridge.dart) | Music and screen, behind interfaces ([platform-android.md](../platform-android.md)). |
 
-Items deleted for good leave every saved slideshow (`MediaActions.deleteForever` → `forget`).
+Items deleted for good leave every saved slideshow (`MediaActions.deleteForever` → `forget`). Every delete for good goes through `deleteForever` (the viewer, the Trash screen, Empty trash, the purge at launch), so all of them forget. A sync that drops an item from the index does not: as for albums, the item may still be on the device (limited access, rebuilt index), so its rows stay and are skipped while playing.
 
 ## Edge cases and error handling
 

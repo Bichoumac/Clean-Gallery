@@ -2,7 +2,7 @@
 
 Full-screen photo and video viewer, opened from any grid.
 
-Last updated: 2026-12-13 — Issue #26
+Last updated: 2026-12-13 — Fixes
 
 ## Purpose
 
@@ -33,7 +33,7 @@ Asked by the product owner for issue #26: the Trash behaves like a regular album
 - **Opened** by a tap on a trashed item in Albums → Trash. It opens full screen with swipe, zoom and the details panel, like any other item.
 - **Browses trashed items only**: swiping moves through the trash items, never through the library. Items that are not trashed are not shown.
 - **Action bar**: **Restore** and **Delete for good** replace share, edit and move to trash. Delete for good asks for the usual confirmation and has no *Undo*. Favorite, add to album and details stay. The scan button of the top bar is hidden.
-- **Browsing**: `ViewerArgs.trash` makes the viewer read `trashItemsProvider` (most recently trashed first, the order of the Trash screen) instead of `visibleMediaListProvider`, which hides trashed items. The list is live, so an item that leaves the trash leaves the viewer.
+- **Browsing**: `ViewerArgs.trash` makes the viewer read `trashItemsProvider` (most recently trashed first, the order of the Trash screen) instead of `visibleMediaListProvider`, which hides trashed items. The list is live, so an item that leaves the trash leaves the viewer. The viewer follows the **item shown, not its position**: it remembers its id (`_shownId`) and, after each change of the list, goes back to that item. When an item before it leaves (the daily purge on return to the app, a sync that drops an item deleted by another app), the viewer stays on the same item instead of skipping to the next one. When the item shown itself leaves (Restore, Delete for good), the same position, clamped, shows the next item.
 - **Restore** brings the item back to the library, with a *Restored* snackbar. The item leaves the browsing list, so the viewer shows the next trashed item (the previous one when it was the last) and closes when the trash is empty. The simplest correct behaviour: no frozen copy of the list, no extra state.
 - **Delete for good** asks the usual confirmation (*Delete 1 item for good?*), then follows the existing purge path (`MediaActions.deleteForever`: system prompt, forget in the trash, albums and groups). Same move to the next item, or close. No *Undo*; if the system prompt is declined, the item stays and a snackbar says nothing was deleted.
 - **Days left**: the number of days before the item is deleted for good is shown in the [info panel](#info-panel), not in the action bar.
