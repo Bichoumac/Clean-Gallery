@@ -2,9 +2,13 @@
 
 All notable changes to this project are documented here: one section per milestone until 1.0.0, then one per release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-14 — Release 1.2.0
 
 ## [Unreleased]
+
+## [1.2.0] — 2026-12-14
+
+Third release: manual duplicate groups, a clearer viewer strip and trash, Android's trash as a setting, and an opt-in check for new releases.
 
 ### Added
 
