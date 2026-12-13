@@ -359,6 +359,7 @@
   "infoMiniMap": "Voir sur la carte",
 
   "viewerGroupTitle": "{count, plural, =1{1 doublon} other{{count} doublons}} · toucher pour comparer",
+  "viewerGroupTitleShort": "{count, plural, =1{1 doublon} other{{count} doublons}}",
   "viewerGroupTrash": "Corbeille",
   "viewerGroupTrashed": "à la corbeille, toucher pour restaurer",
   "viewerGroupPhoto": "Photo du groupe",

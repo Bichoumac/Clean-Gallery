@@ -80,6 +80,12 @@ class GroupStrip extends ConsumerWidget {
   /// `null` for an automatic group or when the item shown is not in it.
   final VoidCallback? onRemove;
 
+  /// Whether the screen is short (under 500 dp high, in any orientation):
+  /// the strip then has no thumbnails row, and the viewer fades the whole
+  /// bottom block in clean mode, since nothing of the strip would stay.
+  static bool isShort(BuildContext context) =>
+      MediaQuery.sizeOf(context).height < _shortViewportHeight;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -87,7 +93,7 @@ class GroupStrip extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final source = ref.watch(mediaSourceProvider);
     final onUndo = this.onUndo;
-    final short = MediaQuery.sizeOf(context).height < _shortViewportHeight;
+    final short = isShort(context);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -120,7 +126,9 @@ class GroupStrip extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
-                    l10n.viewerGroupTitle(group.items.length),
+                    short
+                        ? l10n.viewerGroupTitleShort(group.items.length)
+                        : l10n.viewerGroupTitle(group.items.length),
                     style: textTheme.labelLarge?.copyWith(
                       color: Colors.white70,
                     ),

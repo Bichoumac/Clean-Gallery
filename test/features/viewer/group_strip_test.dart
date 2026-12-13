@@ -84,10 +84,13 @@ void main() {
     await openPhoto(tester, 0);
     expect(find.byType(GroupStrip), findsOneWidget);
     expect(thumbsRow, findsNothing);
-    expect(find.text('2 duplicates · tap to compare'), findsOneWidget);
+    // Nothing can be tapped to compare here: the short title says so.
+    expect(find.text('2 duplicates'), findsOneWidget);
+    expect(find.text('2 duplicates · tap to compare'), findsNothing);
     expect(find.text('Trash').hitTestable(), findsOneWidget);
     expect(find.text('Keep').hitTestable(), findsOneWidget);
-    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    // From well above the strip, so a change of its height does not matter.
+    await tester.flingFrom(const Offset(400, 80), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(shownName(tester), 'IMG_2.jpg');
   });
@@ -331,6 +334,32 @@ void main() {
     await tapPhoto(tester);
     expect(controls, findsWidgets);
     handle.dispose();
+  });
+
+  testApp('a short screen in clean mode fades the whole bottom block, and a '
+      'tap in the band brings the controls back', (tester) async {
+    await pumpTestApp(tester, media: source());
+    tester.view.physicalSize = const Size(2400, 1080);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 0);
+    double opacity(Finder of) => tester
+        .widgetList<AnimatedOpacity>(
+          find.ancestor(of: of, matching: find.byType(AnimatedOpacity)),
+        )
+        .map((a) => a.opacity)
+        .reduce((a, b) => a < b ? a : b);
+    expect(opacity(find.byType(GroupStrip)), 1);
+
+    await tapAtPoint(tester, const Offset(400, 100));
+    expect(actionButtons.hitTestable(), findsNothing);
+    // The block, strip gradient included, is invisible: no dark band.
+    expect(opacity(find.byType(GroupStrip)), 0);
+    expect(opacity(find.byKey(viewerActionBarKey)), 0);
+    // And it takes no tap: the band is the photo's again.
+    await tapAtPoint(tester, const Offset(400, 300));
+    expect(actionButtons.hitTestable(), findsWidgets);
+    expect(opacity(find.byType(GroupStrip)), 1);
   });
 
   testApp('clean mode fades the rows and the bar, not the thumbnails', (

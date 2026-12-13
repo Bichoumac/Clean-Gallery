@@ -182,6 +182,7 @@ void main() {
         find.descendant(of: find.byKey(viewerActionBarKey), matching: trash),
       );
       expect(snackBar, findsOneWidget);
+      expect(find.byType(GroupStrip), findsOneWidget);
       final card = snackCard(tester);
       expect(card.top, greaterThanOrEqualTo(backRect.bottom));
       expect(card.overlaps(backRect), isFalse);
