@@ -11,6 +11,7 @@ import 'package:clean_gallery/features/memories/memory_providers.dart';
 import 'package:clean_gallery/features/memories/reminder_planner.dart';
 import 'package:clean_gallery/features/slideshow/slideshow_builder.dart';
 import 'package:clean_gallery/features/trash/trash_purge.dart';
+import 'package:clean_gallery/features/updates/release_check.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +26,8 @@ import 'package:go_router/go_router.dart';
 ///
 /// At launch and when the app comes back to the foreground, the shell
 /// brings the media index up to date, then looks for new duplicates, and
-/// offers to purge the expired trash (at most once a day).
+/// offers to purge the expired trash (at most once a day) and, when the
+/// user turned it on, looks for a newer release (at most once a week).
 class HomeShell extends ConsumerStatefulWidget {
   /// Creates the shell around the branch navigator provided by go_router.
   const HomeShell({required this.navigationShell, super.key});
@@ -109,6 +111,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (!mounted) return;
     unawaited(_syncAndScan());
     unawaited(offerExpiredTrashPurge(context, ref));
+    unawaited(checkForNewRelease(context, ref));
   }
 
   /// Syncs the media index, then reads new locations and looks for new

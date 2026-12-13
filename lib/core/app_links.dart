@@ -22,6 +22,12 @@ abstract final class AppLinks {
     'https://github.com/Bichoumac/Clean-Gallery/blob/main/LICENSE',
   );
 
+  /// The page of the release tagged [tag] on GitHub.
+  static Uri release(String tag) => Uri.https(
+    'github.com',
+    '/Bichoumac/Clean-Gallery/releases/tag/${Uri.encodeComponent(tag)}',
+  );
+
   /// OpenStreetMap's copyright page, for the map's data and tiles.
   static final Uri openStreetMapCopyright = Uri.parse(
     'https://www.openstreetmap.org/copyright',

@@ -40,7 +40,7 @@ Declared in [AndroidManifest.xml](../android/app/src/main/AndroidManifest.xml).
 | `MANAGE_MEDIA` | 12+ | Optional, from onboarding and settings | "Media management": delete and favorite without a confirmation prompt each time. |
 | `POST_NOTIFICATIONS` | 13+ | When the memories notification or a ritual is turned on, never at onboarding | Memory and ritual notifications ([features/memories.md](features/memories.md)). Refused: the memory card still shows. |
 | `RECEIVE_BOOT_COMPLETED` | all | Never (normal permission) | Sets the next memory or ritual notification again after a reboot; the receiver reads nothing else ([ADR 0027](decisions/0027-notifications-without-background-work.md)). |
-| `INTERNET` | all | Never (normal permission) | Map tiles from OpenStreetMap (M6), its only use. Debug builds had it from M0 for Flutter tooling. No media or metadata is sent ([ADR 0022](decisions/0022-map-tiles-and-grid-clusters.md)). |
+| `INTERNET` | all | Never (normal permission) | Two uses. Map tiles from OpenStreetMap (M6, [ADR 0022](decisions/0022-map-tiles-and-grid-clusters.md)). The opt-in weekly check for a newer release (issue #27, [ADR 0036](decisions/0036-opt-in-release-check.md)): one request to the GitHub API for the latest release tag, only when the user turned it on in Settings; `ReleaseChecker` in `lib/platform/`, implemented by `GithubReleaseChecker`. Debug builds had it from M0 for Flutter tooling. No media or metadata is sent. |
 
 **Never declared:** `MANAGE_EXTERNAL_STORAGE`. A test fails if it appears in a manifest.
 

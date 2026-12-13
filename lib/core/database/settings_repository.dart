@@ -83,6 +83,15 @@ abstract final class SettingKeys {
 
   /// [AppSettings.memoriesNotify].
   static const memoriesNotify = 'memories_notify';
+
+  /// [AppSettings.releaseCheckEnabled].
+  static const releaseCheckEnabled = 'release_check_enabled';
+
+  /// [AppSettings.lastReleaseCheck], as an ISO 8601 date and time.
+  static const lastReleaseCheck = 'last_release_check';
+
+  /// [AppSettings.dismissedRelease].
+  static const dismissedRelease = 'dismissed_release';
 }
 
 /// Reads and writes application settings in the `settings` table.
@@ -242,6 +251,11 @@ final class SettingsRepository {
         24 * 60 - 1,
       ),
       memoriesNotify: values[SettingKeys.memoriesNotify] == 'true',
+      releaseCheckEnabled: values[SettingKeys.releaseCheckEnabled] == 'true',
+      lastReleaseCheck: DateTime.tryParse(
+        values[SettingKeys.lastReleaseCheck] ?? '',
+      ),
+      dismissedRelease: values[SettingKeys.dismissedRelease],
     );
   }
 }

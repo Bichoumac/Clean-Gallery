@@ -2,7 +2,7 @@
 
 The Settings tab: display, trash, cleanup, sharing, slideshows and memories, analysis, permissions, and About. The rest of the brief's settings arrive with the features they control.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-13 — Issue #27
 
 ## Purpose
 
@@ -35,6 +35,7 @@ Let the user choose how the app looks and behaves, and see and change its permis
 | Analysis | Advanced mode | On / Off, then three sliders | Off | On: no preset selected; *Any date: difference up to* (strict, 0–10 of 64), *Taken close in time: difference up to* (loose, 0–24 of 64), *Close in time means within* (5 s, 10 s, 30 s, 1, 2, 5, 10, 15 or 30 min). Starts from the preset in use; off returns to Medium. Saved when the finger is lifted |
 | Analysis | Period analyzed | *From* and *To*, each a date picker with a cross; *Whole library* | Whole library | Duplicates and similar photos only among items taken in the period, everywhere in the app ([duplicates.md](duplicates.md#user-flows)); changing it runs the scan again |
 | Analysis | Analyze the library again | Button | — | Forgets dates, burst ids, content and perceptual hashes and duplicate groups, then syncs and scans again; a spinner and "Analyzing: N of M items" show while it runs. Media, trash, settings and pairs marked "Not duplicates" are kept |
+| Updates | Check for new releases | On / Off | Off | Once a week at most, at launch or on return to the app, asks GitHub for the latest release tag; a newer one shows a pop-up with a *View release* button that opens its page in the browser. Without a network the check is skipped until the next week; a version already shown is not shown again ([ADR 0036](../decisions/0036-opt-in-release-check.md)) |
 | Permissions | Photos and videos | Allowed / Some items only / Not allowed | — | Read-only status + *Change* |
 | Permissions | Location in photos | Allowed / Not allowed | — | Read-only status + *Change* |
 | Permissions | Media management | Allowed / Not allowed | — | Read-only status + *Change* |

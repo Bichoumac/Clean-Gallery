@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/domain/album.dart';
@@ -12,6 +13,7 @@ import 'package:clean_gallery/platform/media_source.dart';
 import 'package:clean_gallery/platform/music_player.dart';
 import 'package:clean_gallery/platform/permission_service.dart';
 import 'package:clean_gallery/platform/platform_bridge.dart';
+import 'package:clean_gallery/platform/release_checker.dart';
 import 'package:clean_gallery/platform/reminder_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -483,4 +485,27 @@ class BlankTileProvider extends TileProvider {
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
       _blank;
+}
+
+/// [ReleaseChecker] that answers a fixed tag, or throws, and counts its
+/// requests.
+class FakeReleaseChecker implements ReleaseChecker {
+  /// Creates a fake whose latest release is [tag] (none when `null`).
+  FakeReleaseChecker({this.tag});
+
+  /// Tag returned by [latestReleaseTag].
+  String? tag;
+
+  /// Makes [latestReleaseTag] throw, as without a network.
+  bool offline = false;
+
+  /// Number of requests made.
+  int requests = 0;
+
+  @override
+  Future<String?> latestReleaseTag() async {
+    requests++;
+    if (offline) throw const SocketException('no network');
+    return tag;
+  }
 }
