@@ -250,7 +250,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _trashed = {..._trashed, item.id};
       _kept = {..._kept}..remove(item.id);
       _trashLog = [..._trashLog, item];
-      _pendingTarget = _nextToSort(item.id)?.id;
+      // A member the list does not hold (another folder than the grid's)
+      // cannot be reached: a pending target that never comes would stay.
+      final next = _nextToSort(item.id)?.id;
+      final listed =
+          ref.read(visibleMediaListProvider(widget.args.selection)).value ??
+          const <MediaItem>[];
+      _pendingTarget = listed.any((it) => it.id == next) ? next : null;
     });
     await ref.read(mediaActionsProvider).trash([item]);
   }
@@ -549,6 +555,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       final i = items.indexWhere((it) => it.id == target);
       if (i >= 0) {
         _pendingTarget = null;
+        // The target took the place of the item that left, so the page does
+        // not change: the strip is for it now, as after a page change.
+        if (_group?.items.any((m) => m.id == target) ?? false) {
+          _groupFor = target;
+        }
         if (i != index) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && _pages.hasClients) _pages.jumpToPage(i);

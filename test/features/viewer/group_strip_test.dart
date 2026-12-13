@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/core/router/app_router.dart';
+import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
 import 'package:clean_gallery/features/viewer/zoomable_image.dart';
@@ -7,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
@@ -251,6 +256,89 @@ void main() {
     expect(shownName(tester), 'IMG_1.jpg');
     expect(find.byType(GroupStrip), findsOneWidget);
     expect(dimmed(tester), {'3'});
+  });
+
+  testApp('the next photo to sort takes the place of the trashed one: a later '
+      'trash from the action bar looks the group up again', (tester) async {
+    // x, then the copies a1 and a2, then y.
+    final media = FakeMediaSource(
+      items: [
+        testItem(1, takenAt: now),
+        for (var i = 2; i <= 3; i++)
+          testItem(
+            i,
+            takenAt: now.subtract(Duration(minutes: i)),
+            sizeBytes: 2000,
+          ),
+        testItem(4, takenAt: now.subtract(const Duration(minutes: 9))),
+      ],
+    );
+    media.hashes
+      ..['2'] = 'same'
+      ..['3'] = 'same';
+    await pumpTestApp(tester, media: media);
+    // The copies are one stack in the grid: open it, then photo 2.
+    await tester.tap(find.byType(MediaThumbnail).at(1));
+    await tester.pumpAndSettle();
+    await openPhoto(tester, 1);
+    expect(shownName(tester), 'IMG_2.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+
+    // Trash 2 from the strip: 3 takes its place in the list.
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_3.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+
+    // Trash 3 from the action bar: photo 4 is outside the group.
+    await tester.tap(trashButton);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_4.jpg');
+    expect(find.byType(GroupStrip), findsNothing);
+  });
+
+  testApp('a next photo to sort that the viewer does not list does not block '
+      'the lookup after a later trash', (tester) async {
+    // The group is {1, 2}; the viewer lists 1, 3 and 4 only.
+    final media = FakeMediaSource(
+      items: [
+        testItem(1, takenAt: now, sizeBytes: 2000),
+        testItem(
+          2,
+          takenAt: now.subtract(const Duration(minutes: 5)),
+          sizeBytes: 2000,
+        ),
+        testItem(3, takenAt: now.subtract(const Duration(minutes: 9))),
+        testItem(4, takenAt: now.subtract(const Duration(minutes: 20))),
+      ],
+    );
+    media.hashes
+      ..['1'] = 'same'
+      ..['2'] = 'same';
+    await pumpTestApp(tester, media: media);
+    unawaited(
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).push(
+        AppRoutes.viewer,
+        extra: const ViewerArgs(
+          selection: MediaSelection(ids: ['1', '3', '4']),
+          initialIndex: 0,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_1.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+
+    // Trash 1 from the strip: photo 2, the next to sort, is not listed.
+    await tester.tap(find.text('Trash'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_3.jpg');
+
+    // Trash 3 from the action bar: photo 4 is in no group.
+    await tester.tap(trashButton);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_4.jpg');
+    expect(find.byType(GroupStrip), findsNothing);
   });
 
   testApp('a thumbnail of the strip shows that photo', (tester) async {
