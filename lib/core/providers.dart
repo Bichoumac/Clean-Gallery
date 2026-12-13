@@ -22,10 +22,12 @@ import 'package:clean_gallery/platform/android/android_music_player.dart';
 import 'package:clean_gallery/platform/android/android_permission_service.dart';
 import 'package:clean_gallery/platform/android/android_platform_bridge.dart';
 import 'package:clean_gallery/platform/android/android_reminder_service.dart';
+import 'package:clean_gallery/platform/android/github_release_checker.dart';
 import 'package:clean_gallery/platform/media_source.dart';
 import 'package:clean_gallery/platform/music_player.dart';
 import 'package:clean_gallery/platform/permission_service.dart';
 import 'package:clean_gallery/platform/platform_bridge.dart';
+import 'package:clean_gallery/platform/release_checker.dart';
 import 'package:clean_gallery/platform/reminder_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -159,6 +161,15 @@ PlatformBridge platformBridge(Ref ref) => AndroidPlatformBridge();
 /// Slideshow music. Overridden in tests with a fake.
 @Riverpod(keepAlive: true)
 MusicPlayer musicPlayer(Ref ref) => AndroidMusicPlayer();
+
+/// Looks up the latest release, for the opt-in weekly check. Overridden in
+/// tests with a fake.
+@Riverpod(keepAlive: true)
+ReleaseChecker releaseChecker(Ref ref) => GithubReleaseChecker();
+
+/// The current time. Overridden in tests with a fake clock.
+@Riverpod(keepAlive: true)
+DateTime Function() clock(Ref ref) => DateTime.now;
 
 /// Notifications at set times. Overridden in tests with a fake.
 @Riverpod(keepAlive: true)

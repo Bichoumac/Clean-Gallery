@@ -25,6 +25,8 @@ Future<void> pumpTestApp(
   FakePlatformBridge? bridge,
   FakeMusicPlayer? music,
   FakeReminderService? reminders,
+  FakeReleaseChecker? releases,
+  DateTime Function()? clock,
   AppSettings settings = const AppSettings(),
   AppDatabase? database,
   List<Override> overrides = const [],
@@ -53,6 +55,11 @@ Future<void> pumpTestApp(
         reminderServiceProvider.overrideWithValue(
           reminders ?? FakeReminderService(),
         ),
+        // Never reach GitHub.
+        releaseCheckerProvider.overrideWithValue(
+          releases ?? FakeReleaseChecker(),
+        ),
+        if (clock != null) clockProvider.overrideWithValue(clock),
         initialOnboardingCompletedProvider.overrideWithValue(
           onboardingCompleted,
         ),

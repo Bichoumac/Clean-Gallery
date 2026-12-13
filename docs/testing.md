@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-12-13 — Issue #26
+Last updated: 2026-12-13 — Issue #27
 
 ## Commands
 
@@ -49,6 +49,8 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 | [user_albums_test.dart](../test/features/user_albums/user_albums_test.dart) | User albums in the app: My albums, name rules, adding from a selection and the viewer, *Already in it*, remove with Undo, rename, delete with Undo. |
 | [onboarding_controller_test.dart](../test/features/onboarding/onboarding_controller_test.dart) | Permission flow for granted, limited and denied access; persistence of completion. |
 | [onboarding_screen_test.dart](../test/features/onboarding/onboarding_screen_test.dart) | Privacy promise shown, full flow, skip, returning users skip onboarding. |
+| [release_check_test.dart](../test/features/updates/release_check_test.dart) | Opt-in weekly release check (issue #27): version comparison (`1.10.0` over `1.9.0`, `v` prefix, build number, pre-release, text), nothing requested while off, a newer release shows the pop-up and *View release* opens its page, a release that is not newer shows nothing, a version already shown is not offered again (a later one is), the time saved before the request, a last check in the future is due, no network skips the check until a week later (fake clock), not due yet means no request, the Settings switch is saved. |
+| [github_release_checker_test.dart](../test/platform/android/github_release_checker_test.dart) | `GithubReleaseChecker` against a loopback server: the tag, 404 gives none, 403 and 500 skipped, a redirect not followed, malformed JSON, an array, a missing, empty or non-text `tag_name` and an empty body skipped, a declared length over the cap skipped at once (the body then stalls, so only the Content-Length check can reject it), a body over the cap without a declared length skipped (bytes counted), the default server is `https://api.github.com`, a server that never answers or stalls in the body cut by the timeout with the socket closed, an unreachable server, and the only headers sent (generic User-Agent, Accept). |
 | [dependency_rules_test.dart](../test/architecture/dependency_rules_test.dart) | Pure-Dart engine and domain, no direct Android imports in features, no `MANAGE_EXTERNAL_STORAGE`. |
 | [navigation_test.dart](../test/core/router/navigation_test.dart) | Five icon-only tabs, switching tabs, Stats content, 48 dp touch targets. |
 | [timeline_test.dart](../test/domain/timeline_test.dart) | Day and month sections, grid rows, grouping by column count. |

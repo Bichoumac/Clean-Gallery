@@ -238,6 +238,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const _AnalysisSection(),
         const _PermissionsSection(),
         _Section(
+          title: l10n.settingsUpdates,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.settingsReleaseCheck),
+              subtitle: Text(l10n.settingsReleaseCheckHelp),
+              value: settings.releaseCheckEnabled,
+              onChanged: (value) =>
+                  controller.setReleaseCheckEnabled(value: value),
+            ),
+          ],
+        ),
+        _Section(
           title: l10n.settingsAbout,
           children: [
             ListTile(

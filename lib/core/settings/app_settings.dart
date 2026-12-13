@@ -121,6 +121,16 @@ abstract class AppSettings with _$AppSettings {
     /// Whether a notification says when memories are ready. Off until the
     /// user turns it on, which asks for the notification permission.
     @Default(false) bool memoriesNotify,
+
+    /// Whether the app checks once a week if a newer release exists
+    /// (issue #27). Off until the user turns it on.
+    @Default(false) bool releaseCheckEnabled,
+
+    /// When the last check was attempted, done or skipped.
+    DateTime? lastReleaseCheck,
+
+    /// Version of the last newer release shown to the user, without `v`.
+    String? dismissedRelease,
   }) = _AppSettings;
 
   const AppSettings._();

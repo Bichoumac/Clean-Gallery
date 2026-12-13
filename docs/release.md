@@ -2,7 +2,7 @@
 
 How to build, sign and publish Clean Gallery: the upload key, the release checklist, GitHub releases, F-Droid, and every Play Console form with the answers to prepare.
 
-Last updated: 2026-11-08 — Milestone M12
+Last updated: 2026-12-13 — Issue #27
 
 Clean Gallery is free software under the GNU GPL v3, with no ads, purchase or tracking ([ADR 0032](decisions/0032-open-source-without-ads.md)). **Channel: GitHub releases only** (product owner, 2026-11-11). IzzyOnDroid, chosen on 2026-11-09, is dropped: its inclusion policy rejects apps whose code is written with generative AI tools, which is the case here and stated in the repository. No other store is planned (Play needs 12 testers for 14 days on a personal account).
 
@@ -92,7 +92,9 @@ F-Droid builds the app itself from the source, so its requirements are about the
 | Only free dependencies, no Google Play Services, Firebase, ads or analytics | ✓, checked on 2026-11-08 (Dart packages and the Gradle release classpath; a test forbids ad and tracking SDKs) |
 | Public source repository, with a tag per release | To do: make the repository public |
 | Store texts and images in the repository | [fastlane/metadata/android/](../fastlane/metadata/android/) holds the titles and descriptions in English and French; screenshots to add (see [Store listing](#store-listing)) |
-| Anti-features | None expected. The map loads OpenStreetMap tiles, a free network service (no *NonFreeNet*) |
+| Anti-features | To be checked. The map loads OpenStreetMap tiles, a free network service. The opt-in release check ([ADR 0036](decisions/0036-opt-in-release-check.md)) asks GitHub for the latest release and is off by default; GitHub is a non-free service, so *NonFreeNet* may apply and must be checked with F-Droid |
+
+**F-Droid and the release check**: F-Droid updates apps itself, so a build for F-Droid may need the *Check for new releases* setting removed or forced off (its inclusion policy and anti-features list decide; check it when the merge request is prepared). No build flavour exists for this yet: it would be a separate issue. Until then, the setting is off by default and nothing is requested unless the user turns it on.
 
 Two ways in:
 
@@ -133,7 +135,8 @@ The answers follow what the app does ([PRIVACY.md](../PRIVACY.md), [platform-and
   - **Map**: the tiles come from OpenStreetMap's servers, which receive the device's IP address and the area being shown, not the photos or their locations as data. Play's guidance on network requests to a third party should be read again when filling the form; if it is judged to be sharing, declare *Approximate location*, shared, not collected by the developer, for app functionality, optional (the map is only used when opened).
   - **Android backup**: the app's database (settings, analysis results, user albums) can be copied by Android's own backup to the user's Google account, end-to-end encrypted on Android 9+. This is the system's feature, not the developer's collection. Check Play's current help on backups when filling the form.
   - **Face data**: People (M10) is postponed; nothing to declare. If it is built, its measurements stay on the phone ([ADR 0029](decisions/0029-face-model.md)) and the answers are reviewed then.
-- **Is all user data encrypted in transit?** Map tiles use HTTPS.
+  - **Release check** (opt-in, off by default): one HTTPS request to GitHub's API for the latest release tag; it sends no user data. The IP address GitHub sees is not collected by the developer.
+- **Is all user data encrypted in transit?** Map tiles and the release check use HTTPS.
 - **Do you provide a way for users to request deletion?** No data is collected; uninstalling the app or clearing its storage removes everything it stored.
 
 ### Photo and video permissions

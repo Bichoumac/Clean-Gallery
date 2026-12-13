@@ -57,7 +57,7 @@ The brief lists `core/`, `analysis/`, `platform/` and `features/` under `lib/`. 
 | [lib/core/theme/app_theme.dart](../lib/core/theme/app_theme.dart) | Theme and brand palette. See [design.md](design.md). |
 | [lib/domain/](../lib/domain/) | `MediaItem`, `Album`, `MediaSelection`, `DuplicateGroup`, `GrayImage`, timeline grouping, enums (`MediaKind`, `DateSource`, `DuplicateKind`, `SwipeAction`). |
 | [lib/analysis/](../lib/analysis/) | Analysis engine: `analysisVersion`, capture date and burst rules, best pick, perceptual hashes, similar photo search (`HashIndex`, `UnionFind`, `findSimilarGroups`). See [analysis-engine.md](analysis-engine.md). |
-| [lib/platform/](../lib/platform/) | `MediaSource`, `PlatformBridge`, `PermissionService` interfaces. |
+| [lib/platform/](../lib/platform/) | `MediaSource`, `PlatformBridge`, `PermissionService`, `MusicPlayer`, `ReminderService` and `ReleaseChecker` interfaces. |
 | [lib/platform/android/](../lib/platform/android/) | Android implementations. See [platform-android.md](platform-android.md). |
 | [lib/features/onboarding/](../lib/features/onboarding/) | Onboarding. See [features/onboarding.md](features/onboarding.md). |
 | [lib/features/library/](../lib/features/library/) | Photos and Videos timelines, Albums tab, album pages. See [features/library.md](features/library.md). |

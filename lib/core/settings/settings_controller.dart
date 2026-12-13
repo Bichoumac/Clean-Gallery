@@ -200,4 +200,25 @@ class AppSettingsController extends _$AppSettingsController {
     state = state.copyWith(memoriesNotify: value);
     await _repository.writeBool(SettingKeys.memoriesNotify, value: value);
   }
+
+  /// Sets whether the app checks once a week for a newer release.
+  Future<void> setReleaseCheckEnabled({required bool value}) async {
+    state = state.copyWith(releaseCheckEnabled: value);
+    await _repository.writeBool(SettingKeys.releaseCheckEnabled, value: value);
+  }
+
+  /// Records that a check was attempted at [time], done or skipped.
+  Future<void> setLastReleaseCheck(DateTime time) async {
+    state = state.copyWith(lastReleaseCheck: time);
+    await _repository.write(
+      SettingKeys.lastReleaseCheck,
+      time.toIso8601String(),
+    );
+  }
+
+  /// Records that the user was shown the release [version].
+  Future<void> setDismissedRelease(String version) async {
+    state = state.copyWith(dismissedRelease: version);
+    await _repository.write(SettingKeys.dismissedRelease, version);
+  }
 }
