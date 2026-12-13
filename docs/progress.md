@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-13 — Issue #26
+Last updated: 2026-12-13 — Fixes
 
 ## Milestones
 
@@ -28,6 +28,7 @@ Last updated: 2026-12-13 — Issue #26
 | — | Issue #24 (manual duplicate groups: create, add, merge) | Branch `feat/issue-24-manual-groups`, PR #32, see [below](#issue-24-manual-duplicate-groups) |
 | — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, PR #33, see [below](#issue-25-group-thumbnails-in-clean-mode) |
 | — | Issue #26 (Trash behaves like a regular album: viewer, long press to select) | Branch `feat/issue-26-trash-as-album`, PR #34, see [below](#issue-26-trash-as-a-regular-album) |
+| — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
 M8 to M10 were added at the product owner's request on 2026-11-01; monetization and polish moved from M8 and M9.
@@ -87,6 +88,13 @@ Reported in [issue #26](https://github.com/Bichoumac/Clean-Gallery/issues/26). B
 - **Decisions** (product owner): the days left are in the details panel, not the action bar; swiping moves through trash items only.
 - **Decisions** (developer): the viewer reads the live trash list (`ViewerArgs.trash`), so after Restore or Delete for good the item leaves the list and the viewer shows the next trashed item (the previous when it was the last), closing when the trash is empty; Restore shows a snackbar, Delete for good has no Undo; favorite, add to album and details stay in the action bar, the scan button is hidden; the long press is a gesture of the Trash tile (the thumbnail only exposes it to screen readers).
 - **Tests**: [trash_viewer_test.dart](../test/features/trash/trash_viewer_test.dart) (tap opens the viewer, long press then taps toggle, Empty trash, action bar with Restore and Delete for good and without share, edit and trash, swipe through the trash only, days left in the details panel, Restore and Delete for good with the next item, the previous one, or closing, cancel and declined prompt) and [trash_flow_test.dart](../test/features/trash/trash_flow_test.dart) (selection now by long press) ([testing.md](testing.md#current-coverage)). On a device: not yet checked.
+
+## Fixes: Trash viewer position and slideshow forget
+
+Branch `fix/trash-viewer-item-and-slideshow-forget`.
+
+- **Done**: the viewer opened from the Trash follows the item shown (its id), not its position, so an earlier item leaving the trash (purge on return to the app, sync) no longer skips an item; after Restore or Delete for good it still shows the next item. `MediaActions.deleteForever` now also forgets the item in the saved slideshows (`SlideshowRepository.forget`), as [features/slideshow.md](features/slideshow.md) said. The purge at launch goes through `deleteForever`, so it is fixed too; a sync that drops an item from the index keeps its rows on purpose, as for albums (the item may still exist).
+- **Tests**: [trash_viewer_test.dart](../test/features/trash/trash_viewer_test.dart) (an earlier item leaving the trash keeps the item shown; the existing Restore tests cover the next item) and [media_actions_test.dart](../test/core/media/media_actions_test.dart) (slideshow rows and count after `deleteForever`, and after the purge at launch). Each new test fails on the previous `main`. On a device: not yet checked.
 
 ## M12 — Polish and release preparation
 

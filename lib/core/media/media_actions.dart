@@ -88,6 +88,7 @@ final class MediaActions {
       await _ref.read(trashRepositoryProvider).forget(ids);
       await _ref.read(userAlbumRepositoryProvider).forget(ids);
       await _ref.read(manualGroupRepositoryProvider).forget(ids);
+      await _ref.read(slideshowRepositoryProvider).forget(ids);
       _ref.read(mediaIndexProvider.notifier).changed();
     }
     return done;

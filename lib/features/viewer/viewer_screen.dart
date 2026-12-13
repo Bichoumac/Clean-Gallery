@@ -119,6 +119,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// undo), or `null`.
   String? _pendingTarget;
 
+  /// Id of the item shown, kept for a viewer opened from the Trash: when an
+  /// earlier item leaves the trash (purge, sync), the viewer goes back to
+  /// this item instead of keeping its position.
+  String? _shownId;
+
   @override
   void initState() {
     super.initState();
@@ -457,7 +462,22 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       for (final entry in trashList?.value ?? const <TrashedItem>[])
         entry.item.id: entry,
     };
-    final index = items.isEmpty ? 0 : _index.clamp(0, items.length - 1);
+    var index = items.isEmpty ? 0 : _index.clamp(0, items.length - 1);
+    if (fromTrash && items.isNotEmpty) {
+      // The trash list follows the item, not the position: an item that
+      // left before it moved it up. If the item itself left (Restore,
+      // Delete for good), the same position now shows the next one.
+      final at = _shownId == null
+          ? -1
+          : items.indexWhere((it) => it.id == _shownId);
+      if (at >= 0 && at != index) {
+        index = at;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pages.hasClients) _pages.jumpToPage(at);
+        });
+      }
+      _shownId = items[index].id;
+    }
     // The last item left the list: the page view moved to the new last one.
     if (items.isNotEmpty) _index = index;
     final loaded = list.hasValue;
@@ -685,6 +705,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                           onPageChanged: (i) {
                             setState(() {
                               _index = i;
+                              if (fromTrash) _shownId = items[i].id;
                               _zoomed = false;
                               // Within the group the strip stays; elsewhere the
                               // group of the new item is looked up.
