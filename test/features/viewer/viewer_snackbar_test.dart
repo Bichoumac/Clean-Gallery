@@ -47,7 +47,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final trash = find.byIcon(Icons.delete_outline_rounded);
+  // The action bar's button, not the group strip's.
+  final trash = find.descendant(
+    of: find.byKey(viewerActionBarKey),
+    matching: find.byIcon(Icons.delete_outline_rounded),
+  );
   final snackBar = find.byType(SnackBar);
 
   /// The snackbar's card, not the margin around it.
@@ -79,7 +83,8 @@ void main() {
           ..padding = FakeViewPadding(bottom: inset * 3)
           ..viewPadding = FakeViewPadding(bottom: inset * 3);
         addTearDown(tester.view.reset);
-        await pumpTestApp(tester, media: source());
+        // No group: the next photo has no strip, the snackbar rests on the bar.
+        await pumpTestApp(tester, media: source()..hashes.clear());
         await openPhoto(tester, 1);
 
         await tapReachable(tester, trash);
@@ -92,22 +97,16 @@ void main() {
     );
   }
 
-  testApp('the snackbar leaves the group strip free when a swipe brings it '
-      'in after the trash', (tester) async {
+  testApp('the snackbar leaves the group strip free when the strip shows '
+      'after the trash', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 1);
     expect(find.byType(GroupStrip), findsNothing);
 
     await tapReachable(tester, trash);
     expect(snackBar, findsOneWidget);
-    // The strip does not show right after the trash: the viewer does not
-    // look for the group again when its list shrinks (a known gap). A swipe
-    // to a photo of the group, while the snackbar is still there, brings it.
-    expect(find.byType(GroupStrip), findsNothing);
-    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
-    await tester.pumpAndSettle();
+    // The group of the photo now shown is looked up again at once.
     expect(find.byType(GroupStrip), findsOneWidget);
-    expect(snackBar, findsOneWidget);
     final card = snackCard(tester);
     final strip = tester.getRect(find.byType(GroupStrip));
     expect(strip.top - card.bottom, closeTo(10, 1));
@@ -167,9 +166,29 @@ void main() {
         ..padding = FakeViewPadding(bottom: inset * 3)
         ..viewPadding = FakeViewPadding(bottom: inset * 3);
       addTearDown(tester.view.reset);
-      await pumpTestApp(tester, media: source());
+      // 1, 2 and 3 are identical copies: the photo shown after the trash is
+      // in the group, so the strip is still there.
+      final media = FakeMediaSource(
+        items: [
+          for (var i = 1; i <= 3; i++)
+            testItem(
+              i,
+              takenAt: now.subtract(Duration(minutes: i)),
+              sizeBytes: 2000,
+            ),
+          testItem(4, takenAt: now.subtract(const Duration(days: 3))),
+        ],
+      );
+      media.hashes
+        ..['1'] = 'same'
+        ..['2'] = 'same'
+        ..['3'] = 'same';
+      await pumpTestApp(tester, media: media);
       // After pumpTestApp, which sets a portrait view.
       tester.view.physicalSize = const Size(2400, 1080);
+      await tester.pumpAndSettle();
+      // The three copies are one stack in the grid: open it first.
+      await tester.tap(find.byType(MediaThumbnail).first);
       await tester.pumpAndSettle();
       await openPhoto(tester, 0);
       expect(find.byType(GroupStrip), findsOneWidget);
@@ -200,7 +219,7 @@ void main() {
       ..padding = const FakeViewPadding(bottom: 144)
       ..viewPadding = const FakeViewPadding(bottom: 144);
     addTearDown(tester.view.reset);
-    await pumpTestApp(tester, media: source());
+    await pumpTestApp(tester, media: source()..hashes.clear());
     await openPhoto(tester, 1);
     await tapReachable(tester, trash);
     final before = snackCard(tester);

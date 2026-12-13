@@ -250,7 +250,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _trashed = {..._trashed, item.id};
       _kept = {..._kept}..remove(item.id);
       _trashLog = [..._trashLog, item];
-      _pendingTarget = _nextToSort(item.id)?.id;
+      // A member the list does not hold (another folder than the grid's)
+      // cannot be reached: a pending target that never comes would stay.
+      final next = _nextToSort(item.id)?.id;
+      final listed =
+          ref.read(visibleMediaListProvider(widget.args.selection)).value ??
+          const <MediaItem>[];
+      _pendingTarget = listed.any((it) => it.id == next) ? next : null;
     });
     await ref.read(mediaActionsProvider).trash([item]);
   }
@@ -504,6 +510,32 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         groupsState == null || groupsState.isLoading || groupsState.hasError
         ? null
         : groupsState.value;
+    // The photo shown changed without a swipe (a trash from the action bar, a
+    // purge, a sync shrank the list): the strip follows it like after a swipe.
+    // Not while a move to a photo of the strip is pending: that move ends in
+    // the page change below, which keeps the strip.
+    if (!fromTrash &&
+        _pendingTarget == null &&
+        items.isNotEmpty &&
+        _groupFor != null &&
+        _groupFor != items[index].id) {
+      final inStrip =
+          _group?.items.any((m) => m.id == items[index].id) ?? false;
+      if (inStrip || _activeTrashed.contains(_groupFor)) {
+        // Still the strip's photo, or the photo the strip was looked up for
+        // was trashed from the strip itself and nothing was left to sort: the
+        // strip keeps its trashed photos, dimmed, with their Undo, and the
+        // photo that took the place becomes the one it is looked up for, so
+        // the next change of the photo shown looks the group up again.
+        _groupFor = items[index].id;
+      } else {
+        _group = null;
+        _groupFor = null;
+        _lookupGen++;
+        _keepMarks = false;
+        _manualId = null;
+      }
+    }
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];
       _group = groups[current.id];
@@ -523,6 +555,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       final i = items.indexWhere((it) => it.id == target);
       if (i >= 0) {
         _pendingTarget = null;
+        // The target took the place of the item that left, so the page does
+        // not change: the strip is for it now, as after a page change.
+        if (_group?.items.any((m) => m.id == target) ?? false) {
+          _groupFor = target;
+        }
         if (i != index) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && _pages.hasClients) _pages.jumpToPage(i);
