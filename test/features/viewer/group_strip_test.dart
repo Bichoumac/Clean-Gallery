@@ -61,6 +61,75 @@ void main() {
     expect(find.byType(GroupStrip), findsNothing);
   });
 
+  // The action bar's button, not the strip's.
+  final trashButton = find.descendant(
+    of: find.byKey(viewerActionBarKey),
+    matching: find.byIcon(Icons.delete_outline_rounded),
+  );
+
+  testApp('after a trash from the action bar the strip of the next photo '
+      'shows at once (a group of two)', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 1);
+    expect(find.byType(GroupStrip), findsNothing);
+
+    await tester.tap(trashButton);
+    await tester.pumpAndSettle();
+    // Photo 3 is now shown: its strip is there, with no swipe.
+    expect(shownName(tester), 'IMG_3.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(find.text('2 duplicates · tap to compare'), findsOneWidget);
+  });
+
+  testApp('after a trash from the action bar the strip of a group of three '
+      'shows at once', (tester) async {
+    final media = FakeMediaSource(
+      items: [
+        testItem(1, takenAt: now),
+        testItem(
+          2,
+          takenAt: now.subtract(const Duration(minutes: 1)),
+          sizeBytes: 2000,
+        ),
+        testItem(
+          3,
+          takenAt: now.subtract(const Duration(minutes: 2)),
+          sizeBytes: 2000,
+        ),
+        testItem(
+          4,
+          takenAt: now.subtract(const Duration(minutes: 3)),
+          sizeBytes: 2000,
+        ),
+      ],
+    );
+    media.hashes
+      ..['2'] = 'same'
+      ..['3'] = 'same'
+      ..['4'] = 'same';
+    await pumpTestApp(tester, media: media);
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsNothing);
+
+    await tester.tap(trashButton);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_2.jpg');
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(find.text('3 duplicates · tap to compare'), findsOneWidget);
+  });
+
+  testApp('after a trash from the action bar no strip shows on a photo '
+      'outside any group', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    expect(find.byType(GroupStrip), findsOneWidget);
+
+    await tester.tap(trashButton);
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_2.jpg');
+    expect(find.byType(GroupStrip), findsNothing);
+  });
+
   testApp('a thumbnail of the strip shows that photo', (tester) async {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 0);

@@ -504,6 +504,30 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         groupsState == null || groupsState.isLoading || groupsState.hasError
         ? null
         : groupsState.value;
+    // The photo shown changed without a swipe (a trash from the action bar, a
+    // purge, a sync shrank the list): the strip follows it like after a swipe.
+    // Not while a move to a photo of the strip is pending (that move ends in
+    // the page change below, which keeps the strip), nor after the photo the
+    // strip was looked up for was trashed from the strip itself: the strip
+    // then keeps its trashed photos, dimmed, with their Undo.
+    if (!fromTrash &&
+        _pendingTarget == null &&
+        !_activeTrashed.contains(_groupFor) &&
+        items.isNotEmpty &&
+        _groupFor != null &&
+        _groupFor != items[index].id) {
+      final inStrip =
+          _group?.items.any((m) => m.id == items[index].id) ?? false;
+      if (inStrip) {
+        _groupFor = items[index].id;
+      } else {
+        _group = null;
+        _groupFor = null;
+        _lookupGen++;
+        _keepMarks = false;
+        _manualId = null;
+      }
+    }
     if (_groupFor == null && groups != null && items.isNotEmpty) {
       final current = items[index];
       _group = groups[current.id];
