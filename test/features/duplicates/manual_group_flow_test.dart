@@ -1056,8 +1056,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(PageView), const Offset(-400, 0));
     await tester.pumpAndSettle();
-    // The groups can be read again; the removal is undone.
+    // The groups can be read again (a trash change makes them recompute)...
     gated.failGroups = false;
+    await tester.runAsync(
+      () => containerOf(tester).read(mediaActionsProvider).trash([
+        testItem(4, takenAt: now.subtract(const Duration(hours: 4))),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    // ...and the removal is undone.
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(strip(tester), isNull, reason: 'photo 3 is in no group');
