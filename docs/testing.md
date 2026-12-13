@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-12-13 — Issue #25
+Last updated: 2026-12-13 — Issue #26
 
 ## Commands
 
@@ -90,7 +90,8 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 | [video_controls_test.dart](../test/features/viewer/video_controls_test.dart) | Video progress bar at the bottom and play button centered, in portrait and landscape; the progress bar sits 16 dp above the inset the viewer gives (action bar and navigation bar), with nothing added. |
 | [trash_repository_test.dart](../test/core/database/trash_repository_test.dart) | Trash order and expiry, live ids, restore, forget, duplicates, days left. |
 | [app_settings_test.dart](../test/core/settings/app_settings_test.dart) | Default, stored and invalid settings, similarity and cleanup settings; sort encoding; view keys. |
-| [trash_flow_test.dart](../test/features/trash/trash_flow_test.dart) | Trash from the viewer with undo, Trash page, restore, delete for good, declined prompt, expiry offer, silent purge, Trash album count. |
+| [trash_flow_test.dart](../test/features/trash/trash_flow_test.dart) | Trash from the viewer with undo, Trash page, restore, delete for good (selected by long press), declined prompt, expiry offer, silent purge, Trash album count. |
+| [trash_viewer_test.dart](../test/features/trash/trash_viewer_test.dart) | Trash as a regular album (issue #26): a tap opens the viewer on the item, a long press selects and taps toggle, Empty trash; in the viewer from the Trash the action bar (Restore and Delete for good, no share, edit or trash), swiping through trash items only, days left in the details panel, Restore and Delete for good (next item, previous item, closing, confirmation, cancel, declined prompt). |
 | [selection_test.dart](../test/features/library/selection_test.dart) | Long press, tap, drag range, trash with undo, favorite, share, back. |
 | [settings_screen_test.dart](../test/features/settings/settings_screen_test.dart) | Theme, language, default columns, corrected dates switch, sensitivity and advanced mode, permission statuses, sort saved and restored. |
 | [about_screen_test.dart](../test/features/about/about_screen_test.dart) | Privacy policy link in Settings, About page (version, promise, links), licenses page, font licenses registered. |

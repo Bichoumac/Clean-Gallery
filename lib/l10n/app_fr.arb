@@ -231,6 +231,7 @@
   "infoDateFile": "Date du fichier",
   "infoName": "Nom",
   "infoPath": "Chemin",
+  "infoTrashDaysLeft": "{count, plural, =0{Expire aujourd'hui} =1{1 jour avant la suppression} other{{count} jours avant la suppression}}",
   "infoSize": "Taille",
   "infoResolution": "Résolution",
   "infoResolutionValue": "{width} × {height} · {megapixels} Mpx",

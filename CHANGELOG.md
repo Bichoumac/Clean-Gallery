@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here: one section per milestone until 1.0.0, then one per release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Last updated: 2026-12-13 — Issue #25
+Last updated: 2026-12-13 — Issue #26
 
 ## [Unreleased]
 
@@ -12,6 +12,7 @@ Last updated: 2026-12-13 — Issue #25
 
 ### Changed
 
+- **The Trash behaves like a regular album** ([issue #26](https://github.com/Bichoumac/Clean-Gallery/issues/26)): a tap on a trashed item opens it full screen in the viewer, with swipe, zoom and the details panel, which now shows the days left before it is deleted for good. Swiping browses the trash items only. The viewer's action bar offers *Restore* and *Delete for good* (with the usual confirmation) instead of share, edit and move to trash; after either, the viewer moves to the next trashed item, or closes when the trash is empty. Selecting several items (Restore, Delete for good) moves to a long press; taps then toggle the selection, as in the albums. *Empty trash* is unchanged.
 - **Group thumbnails stay in the viewer's clean mode** ([issue #25](https://github.com/Bichoumac/Clean-Gallery/issues/25)): tapping a photo hid the whole group strip, so the user could not switch between the photos of its group. The strip's thumbnails now stay on screen in clean mode, and a tap on one shows that photo; Keep, Trash, Undo and Remove from group stay hidden until the controls come back; a tap on the band where the bar was reaches the photo.
 
 ### Fixed

@@ -2,7 +2,7 @@
 
 The app's own trash: every delete in Clean Gallery lands here first, and items are deleted from the device only after the retention period, with the user's confirmation.
 
-Last updated: 2026-12-12 — Issue #23
+Last updated: 2026-12-13 — Issue #26
 
 ## Purpose
 
@@ -12,9 +12,11 @@ Deleting from the viewer, a selection or (later) cleanup tools never removes a f
 
 1. **Move to trash** from the viewer (trash button in the bottom action bar) or a selection (selection bar): the items disappear and a snackbar offers *Undo*. In the viewer the snackbar floats above the bottom bar (the action bar, and the group strip above it when it shows) with the usual 10 dp gap, so the trash button stays free and several photos can be trashed in a row.
 2. **Albums → Trash**: grid of trashed items with the days left on each.
-3. Tap items to select them, then **Restore** or **Delete for good**; or **Empty trash** at the top.
-4. **Delete for good**: the app asks for confirmation, then Android shows one system confirmation for the whole batch (none with "Media management").
-5. **Expiry**: once a day, at launch or when the app comes back to the foreground, expired items are offered for deletion.
+3. **Tap** a trashed item to open it full screen in the [viewer](viewer.md#opened-from-the-trash), with swipe, zoom and the details panel. The viewer shows only trashed items, and the days left are in its details panel.
+4. **Long press** an item to select it. Then taps toggle the selection, as in the albums, and the selection bar offers **Restore** or **Delete for good**. **Empty trash** stays at the top.
+5. **Delete for good** (from the selection or from the viewer): the app asks for confirmation, then Android shows one system confirmation for the whole batch (none with "Media management"). There is no *Undo*.
+6. **Restore** from the viewer: the item leaves the trash and returns to the library, a snackbar says so, and the viewer follows the trash list: it shows the next trashed item (the previous one when the last was restored) and closes when the trash is empty. **Delete for good** from the viewer behaves the same after the confirmation.
+7. **Expiry**: once a day, at launch or when the app comes back to the foreground, expired items are offered for deletion.
 
 ```mermaid
 flowchart TD
@@ -39,7 +41,8 @@ A neutral page around the grid. When empty: the warm surface, the mark and a war
 
 | Widget | File |
 | --- | --- |
-| `TrashScreen` (`/albums/trash`) | [trash_screen.dart](../../lib/features/trash/trash_screen.dart) |
+| `TrashScreen` (`/albums/trash`): tap opens the viewer (`ViewerArgs.trash`), long press selects | [trash_screen.dart](../../lib/features/trash/trash_screen.dart) |
+| The viewer opened from the Trash | [viewer_screen.dart](../../lib/features/viewer/viewer_screen.dart) |
 | `offerExpiredTrashPurge` | [trash_purge.dart](../../lib/features/trash/trash_purge.dart) |
 | Trash tile in Albums | [albums_screen.dart](../../lib/features/library/albums_screen.dart) |
 | `trashWithUndo` | [media_actions.dart](../../lib/core/media/media_actions.dart) |
@@ -71,7 +74,8 @@ Trashed items are hidden in two ways:
 ## Tests
 
 - [trash_repository_test.dart](../../test/core/database/trash_repository_test.dart): order, live ids, expiry, forget, duplicates, days left.
-- [trash_flow_test.dart](../../test/features/trash/trash_flow_test.dart): trash from the viewer with undo, Trash screen with days left, restore, delete after confirming, declined deletion, expiry prompt, silent purge with Media management, Trash album count.
+- [trash_viewer_test.dart](../../test/features/trash/trash_viewer_test.dart) (issue #26): a tap opens the viewer, a long press selects and taps toggle, Empty trash, the viewer's action bar from the Trash, swiping through trash items only, days left in the details panel, Restore (no file touched, the item is back in the library) and Delete for good from the viewer (next item, previous, closing, cancel, declined prompt, failing system call).
+- [trash_flow_test.dart](../../test/features/trash/trash_flow_test.dart): trash from the viewer with undo, Trash screen with days left, restore and delete after confirming (items now selected by a long press), declined deletion, expiry prompt, silent purge with Media management, Trash album count.
 - [selection_test.dart](../../test/features/library/selection_test.dart): trash a selection and undo.
 
 ## Known limitations / future work

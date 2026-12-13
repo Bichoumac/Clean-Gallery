@@ -75,7 +75,7 @@ void main() {
     expect(shownIds(tester), ['2', '3']);
 
     await openTrash(tester);
-    await tester.tap(find.byType(MediaThumbnail));
+    await tester.longPress(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Restore'));
     await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
     await pumpTestApp(tester, media: source(), database: db, bridge: bridge);
 
     await openTrash(tester);
-    await tester.tap(find.byType(MediaThumbnail));
+    await tester.longPress(find.byType(MediaThumbnail));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete for good'));
     await tester.pumpAndSettle();

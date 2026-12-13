@@ -5,15 +5,20 @@ import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/media/selection_bar.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/core/router/app_router.dart';
 import 'package:clean_gallery/core/router/compact_nav_bar.dart';
 import 'package:clean_gallery/core/settings/settings_controller.dart';
 import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-/// The app trash: items with the days left before deletion; select them to
-/// restore or delete for good, or empty the whole trash.
+/// The app trash, a grid like an album: items with the days left before
+/// deletion. A tap opens the item in the viewer; a long press selects, then
+/// taps toggle the selection, to restore or delete for good. Empty trash
+/// clears it all.
 class TrashScreen extends ConsumerStatefulWidget {
   /// Creates the trash screen.
   const TrashScreen({super.key});
@@ -54,6 +59,16 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     super.dispose();
   }
 
+  /// Opens the viewer on the trash, at [index] of the Trash grid.
+  void _open(int index) {
+    unawaited(
+      context.push(
+        AppRoutes.viewer,
+        extra: ViewerArgs.trash(initialIndex: index),
+      ),
+    );
+  }
+
   Future<void> _restore(List<TrashedItem> items) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -87,9 +102,14 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       ),
     );
     if (!(confirmed ?? false)) return;
-    final done = await ref.read(mediaActionsProvider).deleteForever([
-      for (final entry in items) entry.item,
-    ]);
+    var done = false;
+    try {
+      done = await ref.read(mediaActionsProvider).deleteForever([
+        for (final entry in items) entry.item,
+      ]);
+    } on PlatformException {
+      // The system call failed: same as a declined prompt.
+    }
     if (done) {
       _clearSelection();
     } else {
@@ -181,7 +201,11 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                       entry: entry,
                       daysLeft: entry.daysLeft(now),
                       selected: _selected.contains(entry.item.id),
-                      onTap: () => _toggle(entry.item.id),
+                      selecting: _selected.isNotEmpty,
+                      onTap: _selected.isNotEmpty
+                          ? () => _toggle(entry.item.id)
+                          : () => _open(index),
+                      onSelect: () => _toggle(entry.item.id),
                     );
                   },
                 ),
@@ -222,13 +246,19 @@ class _TrashTile extends StatelessWidget {
     required this.entry,
     required this.daysLeft,
     required this.selected,
+    required this.selecting,
     required this.onTap,
+    required this.onSelect,
   });
 
   final TrashedItem entry;
   final int daysLeft;
   final bool selected;
+
+  /// Whether a selection is going on: no hero flight then, as in the albums.
+  final bool selecting;
   final VoidCallback onTap;
+  final VoidCallback onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -244,10 +274,16 @@ class _TrashTile extends StatelessWidget {
             padding: EdgeInsets.all(selected ? 10 : 0),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(selected ? 16 : 0),
-              child: MediaThumbnail(
-                item: entry.item,
-                hero: false,
-                onTap: onTap,
+              // The long press selects; the thumbnail only exposes it to
+              // screen readers.
+              child: GestureDetector(
+                onLongPress: onSelect,
+                child: MediaThumbnail(
+                  item: entry.item,
+                  hero: !selecting,
+                  onTap: onTap,
+                  onSelect: onSelect,
+                ),
               ),
             ),
           ),
