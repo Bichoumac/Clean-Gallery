@@ -172,6 +172,18 @@ void main() {
     ]);
   });
 
+  test('two quick Undos in app-trash mode both take effect (item 4)', () async {
+    container = open();
+    await session();
+    await notifier().decide(SwipeAction.keep);
+    await notifier().decide(SwipeAction.trash);
+
+    await Future.wait([notifier().undo(), notifier().undo()]);
+
+    expect((await session()).done, 0);
+    expect((await session()).current!.id, '2');
+  });
+
   group("Android's trash", () {
     const system = AppSettings(trashDestination: TrashDestination.system);
 

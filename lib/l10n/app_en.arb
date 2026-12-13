@@ -333,6 +333,7 @@
   "trashedPartialSnack": "{count} of {total} items moved to trash. The others stayed where they are.",
   "@trashedPartialSnack": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
   "trashRestoreDeclined": "Nothing was restored.",
+  "trashAlreadyGone": "This item is no longer in the Trash.",
   "restoredPartialSnack": "{count} of {total} items restored. The others are still in Android's trash.",
   "@restoredPartialSnack": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
   "trashSystemInfo": "Items in Android's trash stay for the period Android sets, typically 30 days. The days shown come from Android.",

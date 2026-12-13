@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here: one section per milestone until 1.0.0, then one per release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-13 — Issue #41
 
 ## [Unreleased]
 
@@ -19,6 +19,7 @@ Last updated: 2026-12-13 — Issue #28
 
 ### Fixed
 
+- **Follow-ups of the viewer strip and the trash** ([issue #41](https://github.com/Bichoumac/Clean-Gallery/issues/41)): a move to a photo that never came no longer blocks the group strip, a Trash from the strip lands on the right photo, an action-bar trash of a strip member takes it out of the strip, a quick second Undo works with the app's trash, Restore of an item already gone from the Trash says so, an item in both trashes shows once, Undo goes to the trash it came from, and the strip drops its thumbnails at large text sizes instead of crowding the snackbar. A test now asserts that Android's trash stays hidden.
 - **Undo snackbar over the top bar in landscape** ([issue #30](https://github.com/Bichoumac/Clean-Gallery/issues/30)): on a short screen (under 500 dp high, a phone in landscape) with a duplicate group, the group strip and the action bar left no room, so the snackbar covered the back button and Flutter reported "Floating SnackBar presented off screen". The strip now shows only its title and the Trash and Keep row there, without the thumbnails; taller screens are unchanged. In clean mode on a short screen the whole bottom block fades, and the strip's title no longer says "tap to compare".
 - **Group strip after a trash** ([issue #31](https://github.com/Bichoumac/Clean-Gallery/issues/31)): after *Move to trash* in the viewer, the next photo was shown but its duplicate-group strip only appeared after a swipe, because the viewer's group lookup was not redone when the list shrank. The group of the photo now shown is looked up again at once (and a strip left by the trashed photo no longer shows on a photo outside its group). After a Trash from the strip itself with nothing left to sort, the strip of the old group is kept for Undo (the landing photo's own group, if any, is hidden) until the next change of the photo shown; a next photo to sort that the viewer does not list no longer blocks the lookup.
 - **The Trash viewer follows the item, not the position**: when an item before the one shown left the trash (the daily purge on return to the app, a sync dropping an item deleted by another app), the viewer kept its position and silently skipped to the next item. It now stays on the item shown; after Restore or Delete for good it still moves to the next one.

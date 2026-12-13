@@ -10,11 +10,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Side of a thumbnail of the strip, in logical pixels.
 const _thumbSide = 56.0;
 
-/// Below this screen height, in logical pixels, the strip drops its
-/// thumbnails and keeps the title line and the Trash and Keep row (issue
-/// #30: in landscape on a phone, the full strip and the action bar leave no
-/// room for the undo snackbar under the top bar).
+/// Below this room, in logical pixels, the strip drops its thumbnails and
+/// keeps the title line and the Trash and Keep row (issue #30: in landscape
+/// on a phone, the full strip and the action bar leave no room for the undo
+/// snackbar under the top bar). The room is the screen height under the top
+/// inset, and the threshold grows with the text size, up to
+/// [_maxTextGrowth] times: the snackbar and the bars grow with it.
 const _shortViewportHeight = 500.0;
+
+/// Largest factor the text size scales [_shortViewportHeight] by.
+const _maxTextGrowth = 1.5;
 
 /// The duplicate group of the photo shown in the viewer, at the bottom of
 /// the screen: its thumbnails in a row that scrolls sideways, the suggested
@@ -38,8 +43,14 @@ class GroupStrip extends ConsumerWidget {
     required this.onUndo,
     this.onRemove,
     this.controlsVisible = true,
+    this.short,
     super.key,
   });
+
+  /// Whether the strip drops its thumbnails; `null` to decide from the
+  /// screen with [isShort]. The viewer passes what it decided, so the strip
+  /// and the clean mode agree.
+  final bool? short;
 
   /// Whether the viewer's controls show. In clean mode (`false`) only the
   /// thumbnails stay: the title line and the buttons fade out in place
@@ -80,11 +91,26 @@ class GroupStrip extends ConsumerWidget {
   /// `null` for an automatic group or when the item shown is not in it.
   final VoidCallback? onRemove;
 
-  /// Whether the screen is short (under 500 dp high, in any orientation):
-  /// the strip then has no thumbnails row, and the viewer fades the whole
-  /// bottom block in clean mode, since nothing of the strip would stay.
-  static bool isShort(BuildContext context) =>
-      MediaQuery.sizeOf(context).height < _shortViewportHeight;
+  /// Whether the screen is short (under 500 dp of room, in any orientation;
+  /// more at a large text size): the strip then has no thumbnails row, and
+  /// the viewer fades the whole bottom block in clean mode, since nothing of
+  /// the strip would stay.
+  static bool isShort(BuildContext context) => shortFor(
+    height: MediaQuery.sizeOf(context).height,
+    topInset: MediaQuery.viewPaddingOf(context).top,
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+
+  /// [isShort] for a screen [height] high with [topInset] taken by the
+  /// system bar at the top, at the size of text [textScaler] gives.
+  static bool shortFor({
+    required double height,
+    required double topInset,
+    required TextScaler textScaler,
+  }) {
+    final growth = (textScaler.scale(100) / 100).clamp(1.0, _maxTextGrowth);
+    return height - topInset < _shortViewportHeight * growth;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,7 +119,7 @@ class GroupStrip extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final source = ref.watch(mediaSourceProvider);
     final onUndo = this.onUndo;
-    final short = isShort(context);
+    final short = this.short ?? isShort(context);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -137,7 +163,11 @@ class GroupStrip extends ConsumerWidget {
               ),
               if (!short)
                 SizedBox(
-                  height: _thumbSide + 20,
+                  // The Best pill under a thumbnail grows with the text.
+                  height:
+                      _thumbSide +
+                      4 +
+                      MediaQuery.textScalerOf(context).scale(16),
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),

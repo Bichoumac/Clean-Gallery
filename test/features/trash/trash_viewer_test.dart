@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/trash_repository.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
+import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/features/trash/trash_screen.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
 import 'package:flutter/material.dart';
@@ -138,6 +142,41 @@ void main() {
   });
 
   group('viewer opened from the Trash', () {
+    testApp('Restore of an item that left the trash while the viewer still '
+        'shows it says so, not "Nothing was restored" (item 5)', (
+      tester,
+    ) async {
+      TrashedItem entry(int id) => TrashedItem(
+        item: testItem(id),
+        trashedAt: now.subtract(Duration(minutes: id)),
+        expiresAt: now.add(const Duration(days: 30)),
+        originalFolder: 'Camera',
+      );
+      final entries = StreamController<List<TrashedItem>>();
+      addTearDown(entries.close);
+      await pumpTestApp(
+        tester,
+        media: source(),
+        overrides: [trashItemsProvider.overrideWith((ref) => entries.stream)],
+      );
+      entries.add([entry(3), entry(2), entry(1)]);
+      await tester.pumpAndSettle();
+      await openTrash(tester);
+      await tester.tap(find.byType(MediaThumbnail).first);
+      await tester.pumpAndSettle();
+      expect(find.text('IMG_3.jpg'), findsOneWidget);
+
+      // The entry leaves (a purge, an outside restore) and the providers
+      // know, a moment before the viewer draws the list again.
+      entries.add([entry(2), entry(1)]);
+      await tester.idle();
+      await tester.tap(find.byTooltip('Restore'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing was restored.'), findsNothing);
+      expect(find.text('This item is no longer in the Trash.'), findsOneWidget);
+    });
+
     testApp('offers Restore and Delete for good, not share, edit or trash', (
       tester,
     ) async {

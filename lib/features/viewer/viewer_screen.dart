@@ -116,9 +116,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   Set<String> _trashed = {};
   List<MediaItem> _trashLog = [];
 
-  /// Id of the item to show once the list is updated (after a trash or an
-  /// undo), or `null`.
+  /// Id of the item to show once the list is updated (after a trash, an
+  /// undo, the editor or the scanner), or `null`. Forgotten on a change of
+  /// page, and when the list never shows it.
   String? _pendingTarget;
+
+  /// Id of the item trashed from the strip that [_pendingTarget] follows: the
+  /// target is shown once the list no longer holds it (the database writes
+  /// the trash after the first build), or `null` for a target that arrives
+  /// (an undo, the editor, the scanner).
+  String? _pendingGone;
+
+  /// What each item trashed from the strip went to, by id: the token that
+  /// undoes it.
+  final _tokens = <String, TrashToken>{};
 
   /// Id of the item shown, kept for a viewer opened from the Trash: when an
   /// earlier item leaves the trash (purge, sync), the viewer goes back to
@@ -252,15 +263,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       // Android's trash asks first: nothing moves before the answer.
       final messenger = ScaffoldMessenger.of(context);
       final l10n = AppLocalizations.of(context);
-      final moved = await ref.read(mediaActionsProvider).trash([item]);
-      if (moved.isEmpty) {
+      final token = await ref.read(mediaActionsProvider).trash([item]);
+      if (token.isEmpty) {
         messenger.showSnackBar(SnackBar(content: Text(l10n.trashDeclined)));
         return;
       }
       if (!mounted) return;
+      _tokens[item.id] = token;
       _markTrashed(item);
       return;
     }
+    _tokens[item.id] = TrashToken(
+      destination: TrashDestination.app,
+      items: [item],
+    );
     _markTrashed(item);
     await ref.read(mediaActionsProvider).trash([item]);
   }
@@ -280,6 +296,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
           ref.read(visibleMediaListProvider(widget.args.selection)).value ??
           const <MediaItem>[];
       _pendingTarget = listed.any((it) => it.id == next) ? next : null;
+      _pendingGone = _pendingTarget == null ? null : item.id;
     });
   }
 
@@ -356,11 +373,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
 
   Future<void> _restore(MediaItem item) async {
     final actions = ref.read(mediaActionsProvider);
-    if (actions.inSystemTrash(item.id)) {
+    final token =
+        _tokens[item.id] ??
+        TrashToken(destination: TrashDestination.app, items: [item]);
+    if (token.destination == TrashDestination.system) {
       // Android asks first: the strip changes only once it accepted.
       final messenger = ScaffoldMessenger.of(context);
       final l10n = AppLocalizations.of(context);
-      if (!await actions.restore([item.id])) {
+      if (!await actions.restore(token)) {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.trashRestoreDeclined)),
         );
@@ -370,8 +390,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _unmarkTrashed(item);
     } else {
       _unmarkTrashed(item);
-      await actions.restore([item.id]);
+      await actions.restore(token);
     }
+    _tokens.remove(item.id);
     // A restored photo takes its stored place in a manual group.
     if (mounted && (_group?.isManual ?? false)) {
       await _reloadManualGroup(afterRestore: true);
@@ -386,13 +407,23 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
           if (i.id != item.id) i,
       ];
       _pendingTarget = item.id;
+      _pendingGone = null;
+    });
+  }
+
+  /// Shows the item [id] (a page or a photo just saved) once the list holds
+  /// it.
+  void _showWhenListed(String id) {
+    setState(() {
+      _pendingTarget = id;
+      _pendingGone = null;
     });
   }
 
   /// Opens the document scanner on [photo], then shows the page it saved.
   Future<void> _scanDocument(MediaItem photo) async {
     final saved = await context.push<String>(AppRoutes.scan, extra: photo);
-    if (saved != null && mounted) setState(() => _pendingTarget = saved);
+    if (saved != null && mounted) _showWhenListed(saved);
   }
 
   /// Takes [item] out of the trash. The viewer follows the trash list: the
@@ -402,20 +433,28 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     unawaited(HapticFeedback.selectionClick());
-    final entries = ref.read(trashContentsProvider).value ?? const [];
-    final entry = entries.where((e) => e.item.id == item.id).firstOrNull;
+    var entries = ref.read(trashContentsProvider).value ?? const [];
+    var entry = entries.where((e) => e.item.id == item.id).firstOrNull;
+    if (entry == null) {
+      // The list may be out of date: read both trashes again.
+      entries = [
+        ...await ref.read(systemTrashItemsProvider.future),
+        ...await ref.read(trashItemsProvider.future),
+      ];
+      entry = entries.where((e) => e.item.id == item.id).firstOrNull;
+    }
     final back = entry == null
-        ? 0
+        ? null
         : await ref.read(mediaActionsProvider).restoreEntries([entry]);
+    final text = switch (back) {
+      // Gone from both trashes (a purge, a restore elsewhere): not a refusal.
+      null => l10n.trashAlreadyGone,
+      0 => l10n.trashRestoreDeclined,
+      _ => l10n.restoredSnack(1),
+    };
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            back == 0 ? l10n.trashRestoreDeclined : l10n.restoredSnack(1),
-          ),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   /// Deletes [item] for good after the usual confirmation, with no Undo. The
@@ -455,7 +494,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// Opens the editor on [photo], then shows the photo it saved.
   Future<void> _edit(MediaItem photo) async {
     final saved = await context.push<String>(AppRoutes.editor, extra: photo);
-    if (saved != null && mounted) setState(() => _pendingTarget = saved);
+    if (saved != null && mounted) _showWhenListed(saved);
   }
 
   /// Whether the grid behind is drawn. The route stays opaque otherwise, so
@@ -565,25 +604,51 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     // purge, a sync shrank the list): the strip follows it like after a swipe.
     // Not while a move to a photo of the strip is pending: that move ends in
     // the page change below, which keeps the strip.
-    if (!fromTrash &&
-        _pendingTarget == null &&
+    final changedWithoutSwipe =
+        !fromTrash &&
         items.isNotEmpty &&
         _groupFor != null &&
-        _groupFor != items[index].id) {
+        _groupFor != items[index].id;
+    // A target that arrives (saved copy, restored photo) and that the list
+    // does not show, while the photo shown changed on its own: it is not
+    // coming, and it would block the lookup below for the rest of the visit.
+    if (changedWithoutSwipe &&
+        _pendingGone == null &&
+        _pendingTarget != null &&
+        !items.any((it) => it.id == _pendingTarget)) {
+      _pendingTarget = null;
+    }
+    if (changedWithoutSwipe && _pendingTarget == null) {
       final inStrip =
           _group?.items.any((m) => m.id == items[index].id) ?? false;
-      if (inStrip || _activeTrashed.contains(_groupFor)) {
+      // The photo the strip was looked up for left the list without being
+      // trashed from the strip (an action-bar trash): the strip must not
+      // list it as a live member any more.
+      final trashedHere = _activeTrashed.contains(_groupFor);
+      final leftOutside =
+          !trashedHere && !items.any((it) => it.id == _groupFor);
+      final rest = leftOutside && inStrip
+          ? [
+              for (final member in _group!.items)
+                if (member.id != _groupFor) member,
+            ]
+          : null;
+      if (trashedHere || (inStrip && !leftOutside)) {
         // Still the strip's photo, or the photo the strip was looked up for
         // was trashed from the strip itself and nothing was left to sort: the
         // strip keeps its trashed photos, dimmed, with their Undo, and the
         // photo that took the place becomes the one it is looked up for, so
         // the next change of the photo shown looks the group up again.
         _groupFor = items[index].id;
+      } else if (rest != null && rest.length >= 2) {
+        // The group lost a member that an action-bar trash took: the strip
+        // goes on, with its marks, without it and with the right count.
+        _group = _group!.copyWith(items: rest);
+        _groupFor = items[index].id;
       } else {
         _group = null;
         _groupFor = null;
         _lookupGen++;
-        _keepMarks = false;
         _manualId = null;
       }
     }
@@ -602,10 +667,21 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         _trashLog = [];
       }
     }
-    if (_pendingTarget case final target?) {
+    // After a trash from the strip, the list shows the change once the
+    // trashed photo is gone: before that, the target's place is the old one.
+    final waitsForList =
+        _pendingGone != null && items.any((it) => it.id == _pendingGone);
+    if (_pendingTarget case final target? when !waitsForList) {
       final i = items.indexWhere((it) => it.id == target);
+      // A target that the list does not hold once the trashed photo left is
+      // dropped. One that arrives (a saved copy) is waited for.
+      if (i < 0 && _pendingGone != null) {
+        _pendingTarget = null;
+        _pendingGone = null;
+      }
       if (i >= 0) {
         _pendingTarget = null;
+        _pendingGone = null;
         // The target took the place of the item that left, so the page does
         // not change: the strip is for it now, as after a page change.
         if (_group?.items.any((m) => m.id == target) ?? false) {
@@ -624,20 +700,25 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         shown != null && (group?.items.any((m) => m.id == shown.id) ?? false);
     // Not over a video's playback controls.
     final stripShown = group != null && shown != null && !shown.isVideo;
-    // The strip's thumbnails stay in clean mode, except on a short screen,
-    // where the strip has none: the whole bottom block fades then.
-    final thumbsStay = stripShown && !GroupStrip.isShort(context);
-    if (!_precachedInitial && items.isNotEmpty) {
-      _precachedInitial = true;
-      _afterOpening(() => unawaited(_precacheNeighbors(items, index)));
-    }
-
     final media = MediaQuery.of(context);
     if (_barsOrientation != media.orientation) {
       _barsOrientation = media.orientation;
       _barsPadding = EdgeInsets.zero;
     }
     _barsPadding = _larger(_barsPadding, media.viewPadding);
+    // The strip's thumbnails stay in clean mode, except on a short screen,
+    // where the strip has none: the whole bottom block fades then. The room
+    // is what the screen leaves under the system bar, at this text size.
+    final short = GroupStrip.shortFor(
+      height: media.size.height,
+      topInset: _barsPadding.top,
+      textScaler: media.textScaler,
+    );
+    final thumbsStay = stripShown && !short;
+    if (!_precachedInitial && items.isNotEmpty) {
+      _precachedInitial = true;
+      _afterOpening(() => unawaited(_precacheNeighbors(items, index)));
+    }
 
     return Theme(
       data: _viewerTheme,
@@ -705,6 +786,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                     stripShown)
                                   GroupStrip(
                                     controlsVisible: _controlsVisible,
+                                    short: short,
                                     group: group,
                                     current: inGroup ? shown.id : '',
                                     kept: _activeKept,
@@ -799,6 +881,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                               _index = i;
                               if (fromTrash) _shownId = items[i].id;
                               _zoomed = false;
+                              // A move to a photo of the strip that never
+                              // came is forgotten by the swipe.
+                              _pendingTarget = null;
+                              _pendingGone = null;
                               // Within the group the strip stays; elsewhere the
                               // group of the new item is looked up.
                               final inStrip =
