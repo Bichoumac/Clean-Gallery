@@ -74,7 +74,8 @@ Trashed items are hidden in two ways:
 ## Tests
 
 - [trash_repository_test.dart](../../test/core/database/trash_repository_test.dart): order, live ids, expiry, forget, duplicates, days left.
-- [trash_viewer_test.dart](../../test/features/trash/trash_viewer_test.dart) (issue #26): a tap opens the viewer, a long press selects and taps toggle, Empty trash, the viewer's action bar from the Trash, swiping through trash items only, days left in the details panel, Restore (no file touched, the item is back in the library) and Delete for good from the viewer (next item, previous, closing, cancel, declined prompt, failing system call).
+- [trash_viewer_test.dart](../../test/features/trash/trash_viewer_test.dart) (issue #26): a tap opens the viewer, a long press selects and taps toggle, Empty trash, the viewer's action bar from the Trash, swiping through trash items only, days left in the details panel, Restore (no file touched, the item is back in the library) and Delete for good from the viewer (next item, previous, closing, cancel, declined prompt, failing system call), and an earlier item leaving the trash while the viewer is open (the viewer keeps the item shown).
+- [media_actions_test.dart](../../test/core/media/media_actions_test.dart): `deleteForever` removes the item from the saved slideshows (rows and count), keeps it when the system prompt is declined, and the purge at launch does the same.
 - [trash_flow_test.dart](../../test/features/trash/trash_flow_test.dart): trash from the viewer with undo, Trash screen with days left, restore and delete after confirming (items now selected by a long press), declined deletion, expiry prompt, silent purge with Media management, Trash album count.
 - [selection_test.dart](../../test/features/library/selection_test.dart): trash a selection and undo.
 

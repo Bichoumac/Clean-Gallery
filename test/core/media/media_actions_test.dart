@@ -58,6 +58,25 @@ void main() {
     expect((await slideshows.watchSaved().first).single.count, 1);
   });
 
+  testApp('a declined system deletion keeps the item in the slideshows', (
+    tester,
+  ) async {
+    final (db, id) = await prepare();
+    final bridge = FakePlatformBridge()..acceptRequests = false;
+    await pumpTestApp(tester, media: source(), database: db, bridge: bridge);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CleanGalleryApp)),
+    );
+
+    final done = await container.read(mediaActionsProvider).deleteForever([
+      testItem(1),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(done, isFalse);
+    expect(await SlideshowRepository(db).itemIds(id), ['1', '2', '3']);
+  });
+
   testApp('the purge at launch removes expired items from the slideshows', (
     tester,
   ) async {

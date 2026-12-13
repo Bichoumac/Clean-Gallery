@@ -89,6 +89,7 @@ Items deleted for good leave every saved slideshow (`MediaActions.deleteForever`
 
 - [slideshow_test.dart](../../test/domain/slideshow_test.dart): options round-trip, invalid text gives the defaults.
 - [slideshow_repository_test.dart](../../test/core/database/slideshow_repository_test.dart): order and options kept, newest first, trash not counted, rename, delete and undo, `forget`.
+- [media_actions_test.dart](../../test/core/media/media_actions_test.dart): deleting for good removes the item from the saved slideshows (rows and count), a declined system prompt keeps it, and the purge at launch removes expired items.
 - [slideshow_builder_test.dart](../../test/features/slideshow/slideshow_builder_test.dart): oldest first without trashed, blurry or duplicate items, videos left out, shuffle, a saved slideshow's order, a ritual with a deleted album.
 - [cleanup_selection_test.dart](../../test/core/database/cleanup_selection_test.dart): `goodOnly` leaves out exactly the blurry and dark list.
 - [slideshow_flow_test.dart](../../test/features/slideshow/slideshow_flow_test.dart): a selection → options → player (screen kept on, music, controls, pause) → end → save → replay from the Albums tab; a custom slideshow of the album and period picked, closed while playing.
