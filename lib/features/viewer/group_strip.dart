@@ -1,5 +1,6 @@
 import 'package:clean_gallery/core/brand/best_pill.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/media_item.dart';
 import 'package:clean_gallery/l10n/app_localizations.dart';
@@ -29,8 +30,14 @@ class GroupStrip extends ConsumerWidget {
     required this.onTrash,
     required this.onUndo,
     this.onRemove,
+    this.controlsVisible = true,
     super.key,
   });
+
+  /// Whether the viewer's controls show. In clean mode (`false`) only the
+  /// thumbnails stay: the title line and the buttons fade out in place
+  /// (the strip keeps its height) and stop taking taps.
+  final bool controlsVisible;
 
   /// The group, as when the viewer reached it.
   final DuplicateGroup group;
@@ -89,11 +96,14 @@ class GroupStrip extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                l10n.viewerGroupTitle(group.items.length),
-                style: textTheme.labelLarge?.copyWith(color: Colors.white70),
+            _FadesInCleanMode(
+              visible: controlsVisible,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  l10n.viewerGroupTitle(group.items.length),
+                  style: textTheme.labelLarge?.copyWith(color: Colors.white70),
+                ),
               ),
             ),
             SizedBox(
@@ -124,56 +134,80 @@ class GroupStrip extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  if (onUndo != null) ...[
-                    IconButton.filledTonal(
-                      tooltip: l10n.actionUndo,
-                      onPressed: onUndo,
-                      icon: const Icon(Icons.undo_rounded),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (onRemove != null) ...[
-                    IconButton.filledTonal(
-                      tooltip: l10n.duplicatesRemoveFromGroup,
-                      onPressed: onRemove,
-                      icon: const Icon(Icons.link_off_rounded),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white54),
-                        minimumSize: const Size.fromHeight(48),
+            _FadesInCleanMode(
+              visible: controlsVisible,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    if (onUndo != null) ...[
+                      IconButton.filledTonal(
+                        tooltip: l10n.actionUndo,
+                        onPressed: onUndo,
+                        icon: const Icon(Icons.undo_rounded),
                       ),
-                      onPressed: onTrash,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      label: Text(l10n.viewerGroupTrash),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        backgroundColor: colors.primary,
-                        foregroundColor: colors.onPrimary,
+                      const SizedBox(width: 8),
+                    ],
+                    if (onRemove != null) ...[
+                      IconButton.filledTonal(
+                        tooltip: l10n.duplicatesRemoveFromGroup,
+                        onPressed: onRemove,
+                        icon: const Icon(Icons.link_off_rounded),
                       ),
-                      onPressed: onKeep,
-                      icon: const Icon(Icons.check_rounded),
-                      label: Text(l10n.swipeKeep),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed: onTrash,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: Text(l10n.viewerGroupTrash),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          backgroundColor: colors.primary,
+                          foregroundColor: colors.onPrimary,
+                        ),
+                        onPressed: onKeep,
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(l10n.swipeKeep),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Fades [child] out in place when [visible] is false and stops it taking
+/// taps, so the strip keeps its height in clean mode.
+class _FadesInCleanMode extends StatelessWidget {
+  const _FadesInCleanMode({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: AppMotion.of(context, AppMotion.standard),
+        child: ExcludeSemantics(excluding: !visible, child: child),
       ),
     );
   }

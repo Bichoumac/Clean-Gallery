@@ -2,7 +2,7 @@
 
 How Clean Gallery is tested: test layers, commands, fakes and fixtures. Every milestone adds tests for what it builds; a milestone is not done until the suite passes.
 
-Last updated: 2026-12-12 — Issue #24
+Last updated: 2026-12-13 — Issue #25
 
 ## Commands
 
@@ -68,6 +68,7 @@ Fakes are injected by overriding providers in a `ProviderScope` or `ProviderCont
 | [manual_group_overlap_test.dart](../test/features/duplicates/manual_group_overlap_test.dart) | Manual groups overlapping other groups: Clean all keeps the Best of every shown group, two identical manual groups, a covering manual group leaves the Stats rows alone, stale merge ticks, the Period chip hidden on Manual (issue #24). |
 | [stack_test.dart](../test/features/library/stack_test.dart) | Stacks in the timelines: consecutive copies fold, a tap unfolds, selecting a stack; groups built by hand stack too, next to an automatic stack, an item in both kinds stacking with the automatic one, other stacks untouched (issue #24). |
 | [clean_all_rule_test.dart](../test/core/media/clean_all_rule_test.dart) | `itemsToTrash` and `withoutCoveredGroups`: an item is trashed only when picked in every shown group holding it (issue #24). |
+| [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (clean mode) and [viewer_video_test.dart](../test/features/viewer/viewer_video_test.dart) | Viewer clean mode: the group strip's thumbnails stay and are tappable when the controls are hidden, the action bar, Keep, Trash and the title are out of reach, a thumbnail switches the photo and keeps clean mode, the tap on the photo toggles the controls, no strip outside a group, none on a video (issue #25). |
 | [perceptual_hash_test.dart](../test/analysis/perceptual_hash_test.dart) | Hamming distance, area resize; the same photo recompressed, resized, brightened, cropped stays close; 40 unrelated scenes stay apart (false positive regression). |
 | [similarity_test.dart](../test/analysis/similarity_test.dart) | Multi-index search against brute force, union-find, strict and loose rules, aspect ratio, chains, ignored pairs, certain groups, presets, High groups a scene reframed minutes later (issue #19), confidence, a mixed photo set. |
 | [duplicates_test.dart](../test/core/media/duplicates_test.dart) (period) and [similar_photos_test.dart](../test/core/media/similar_photos_test.dart) (period) | Items outside the duplicate period are neither hashed nor grouped; similar photos of the period only, every photo still measured, the period's first. |

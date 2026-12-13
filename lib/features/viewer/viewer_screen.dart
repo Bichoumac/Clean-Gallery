@@ -453,6 +453,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     final shown = items.isEmpty ? null : items[index];
     final inGroup =
         shown != null && (group?.items.any((m) => m.id == shown.id) ?? false);
+    // Not over a video's playback controls.
+    final stripShown = group != null && shown != null && !shown.isVideo;
     if (!_precachedInitial && items.isNotEmpty) {
       _precachedInitial = true;
       _afterOpening(() => unawaited(_precacheNeighbors(items, index)));
@@ -491,10 +493,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                 ? null
                 : _FadesWithPull(
                     pull: _pull,
+                    // In clean mode the strip's thumbnails stay: the block
+                    // fades only when no strip shows.
                     child: IgnorePointer(
-                      ignoring: !_controlsVisible,
+                      ignoring: !_controlsVisible && !stripShown,
                       child: AnimatedOpacity(
-                        opacity: _controlsVisible ? 1 : 0,
+                        opacity: _controlsVisible || stripShown ? 1 : 0,
                         duration: AppMotion.of(context, AppMotion.standard),
                         child: DecoratedBox(
                           decoration: const BoxDecoration(
@@ -508,10 +512,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               // Not over a video's playback controls.
-                              if (group != null &&
-                                  shown != null &&
-                                  !shown.isVideo)
+                              if (group != null && shown != null && stripShown)
                                 GroupStrip(
+                                  controlsVisible: _controlsVisible,
                                   group: group,
                                   current: inGroup ? shown.id : '',
                                   kept: _activeKept,
@@ -535,9 +538,19 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                       : () =>
                                             unawaited(_restore(_trashLog.last)),
                                 ),
-                              _ActionBar(
-                                item: items[index],
-                                onEdit: () => _edit(items[index]),
+                              IgnorePointer(
+                                ignoring: !_controlsVisible,
+                                child: AnimatedOpacity(
+                                  opacity: _controlsVisible ? 1 : 0,
+                                  duration: AppMotion.of(
+                                    context,
+                                    AppMotion.standard,
+                                  ),
+                                  child: _ActionBar(
+                                    item: items[index],
+                                    onEdit: () => _edit(items[index]),
+                                  ),
+                                ),
                               ),
                             ],
                           ),

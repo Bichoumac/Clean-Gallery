@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-12 — Issue #24
+Last updated: 2026-12-13 — Issue #25
 
 ## Milestones
 
@@ -26,6 +26,7 @@ Last updated: 2026-12-12 — Issue #24
 | — | Issue #19 (sliders, similar photo tolerance, duplicate period) and blurry thumbnails | Merged into `main` (PR #21, 2026-11-11); **1.1.0 released** the same day, see [below](#issue-19-and-blurry-thumbnails) |
 | — | Issue #23 (Undo snackbar over the viewer's action bar) | Branch `fix/issue-23-undo-snackbar-above-action-bar`, PR #29, see [below](#issue-23-undo-snackbar-and-the-viewers-bottom-bar) |
 | — | Issue #24 (manual duplicate groups: create, add, merge) | Branch `feat/issue-24-manual-groups`, PR #32, see [below](#issue-24-manual-duplicate-groups) |
+| — | Issue #25 (group thumbnails stay in the viewer's clean mode) | Branch `feat/issue-25-group-thumbnails-clean-mode`, see [below](#issue-25-group-thumbnails-in-clean-mode) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
 M8 to M10 were added at the product owner's request on 2026-11-01; monetization and polish moved from M8 and M9.
@@ -68,6 +69,14 @@ Reported on 2026-12-12 ([issue #24](https://github.com/Bichoumac/Clean-Gallery/i
 - **Hero**: only the first card showing an item gets its hero, since Hero tags must be unique on a page (an item in two groups was a clash).
 - **Review changes**: *Clean all groups* and the tile trash an item only if it is picked in every shown group holding it; `manual_group_items.asset_id` has no foreign key (like albums) but an index; automatic groups covered by a manual group are hidden in the screen and tile only; merge ticks follow the groups that still exist; the Best of a created or merged group is `pickBest`; merge, add and Ungroup have **Undo**; a merge, add, Compare or New group that puts a "Not duplicates" pair together warns; *Compare* on the same photos reuses the group. Manual groups stack in the timelines (owner decision), an item in an automatic group keeping its automatic stack. **Remove from group** (card and viewer strip) and **Split** (duplicates screen), both with Undo, were added at the owner's request (same issue). A manual "Set as Best" is left to a follow-up issue.
 - **Tests**: [manual_groups_test.dart](../test/core/media/manual_groups_test.dart), [manual_group_flow_test.dart](../test/features/duplicates/manual_group_flow_test.dart), [manual_group_overlap_test.dart](../test/features/duplicates/manual_group_overlap_test.dart), [clean_all_rule_test.dart](../test/core/media/clean_all_rule_test.dart), the manual-group stacks in [stack_test.dart](../test/features/library/stack_test.dart), and migration 7 → 8 in [app_database_test.dart](../test/core/database/app_database_test.dart). On a device: not yet checked.
+
+## Issue #25: group thumbnails in clean mode
+
+Reported in [issue #25](https://github.com/Bichoumac/Clean-Gallery/issues/25). Branch `feat/issue-25-group-thumbnails-clean-mode`.
+
+- **Done**: with the controls hidden (clean mode, tap on the photo), the viewer's group strip keeps its thumbnails, so the user can switch between a group's photos almost full screen. Tapping a thumbnail switches the photo. Swiping still moves through the grid, not through the group ([features/viewer.md](features/viewer.md#group-strip)).
+- **Decision**: Keep, Trash, Undo and Remove from group stay hidden in clean mode; the issue only asks for the thumbnails.
+- **Tests**: [group_strip_test.dart](../test/features/viewer/group_strip_test.dart) (thumbnails stay and are tappable in clean mode, a tap on one switches the photo and keeps clean mode, the tap on the photo toggles the controls, no strip outside a group) and [viewer_video_test.dart](../test/features/viewer/viewer_video_test.dart) (a video of a group: no strip, controls hidden) ([testing.md](testing.md#current-coverage)). On a device: not yet checked.
 
 ## M12 — Polish and release preparation
 

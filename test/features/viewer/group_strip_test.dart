@@ -1,7 +1,8 @@
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fakes.dart';
@@ -96,5 +97,85 @@ void main() {
     expect(shownName(tester), 'IMG_3.jpg');
     // The button, and now the kept thumbnail.
     expect(find.bySemanticsLabel('Keep'), findsNWidgets(2));
+  });
+
+  /// Taps the photo, which hides or shows the controls (it waits for a
+  /// double tap before it takes the tap for a single one).
+  Future<void> tapPhoto(WidgetTester tester) async {
+    await tester.tapAt(tester.getCenter(find.byType(PageView)));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+  }
+
+  final actionButtons = find.descendant(
+    of: find.byKey(viewerActionBarKey),
+    matching: find.byType(IconButton),
+  );
+  final thumbnails = find.descendant(
+    of: find.byType(GroupStrip),
+    matching: find.byType(Image),
+  );
+
+  testApp('clean mode keeps only the strip thumbnails, tappable', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    expect(actionButtons.hitTestable(), findsWidgets);
+    expect(find.text('Trash').hitTestable(), findsOneWidget);
+
+    await tapPhoto(tester);
+    expect(find.byType(GroupStrip), findsOneWidget);
+    expect(thumbnails.hitTestable(), findsNWidgets(2));
+    // The action bar, Keep, Trash and the title are out of reach.
+    expect(actionButtons.hitTestable(), findsNothing);
+    expect(find.text('Trash').hitTestable(), findsNothing);
+    expect(find.text('Keep').hitTestable(), findsNothing);
+    expect(
+      find.text('2 duplicates · tap to compare').hitTestable(),
+      findsNothing,
+    );
+  });
+
+  testApp('a thumbnail in clean mode shows that photo and stays clean', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    await tapPhoto(tester);
+    expect(shownName(tester), 'IMG_1.jpg');
+
+    await tester.tap(find.bySemanticsLabel('Best'));
+    await tester.pumpAndSettle();
+    expect(shownName(tester), 'IMG_3.jpg');
+    expect(thumbnails.hitTestable(), findsNWidgets(2));
+    expect(actionButtons.hitTestable(), findsNothing);
+    expect(find.text('Trash').hitTestable(), findsNothing);
+  });
+
+  testApp('tapping the photo toggles the controls, the thumbnails stay', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    await tapPhoto(tester);
+    expect(actionButtons.hitTestable(), findsNothing);
+    await tapPhoto(tester);
+    expect(actionButtons.hitTestable(), findsWidgets);
+    expect(find.text('Keep').hitTestable(), findsOneWidget);
+    expect(thumbnails.hitTestable(), findsNWidgets(2));
+    await tapPhoto(tester);
+    expect(actionButtons.hitTestable(), findsNothing);
+    expect(thumbnails.hitTestable(), findsNWidgets(2));
+  });
+
+  testApp('a photo outside any group shows no strip in clean mode', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 1);
+    await tapPhoto(tester);
+    expect(find.byType(GroupStrip), findsNothing);
+    expect(actionButtons.hitTestable(), findsNothing);
   });
 }

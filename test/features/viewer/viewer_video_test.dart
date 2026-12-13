@@ -1,6 +1,8 @@
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/domain/media_item.dart';
+import 'package:clean_gallery/features/viewer/group_strip.dart';
 import 'package:clean_gallery/features/viewer/viewer_screen.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // A fake player platform: no other way to give the viewer a ready video.
@@ -106,6 +108,44 @@ void main() {
     expect(
       find.byIcon(Icons.delete_outline_rounded).hitTestable(),
       findsOneWidget,
+    );
+  });
+
+  testApp('a video of a group in clean mode: no strip, nothing overlaps', (
+    tester,
+  ) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = _FakeVideoPlatform();
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    final media = _VideoSource(
+      items: [
+        testItem(1, duration: const Duration(minutes: 1)),
+        testItem(2, duration: const Duration(minutes: 1)),
+      ],
+    );
+    media.hashes
+      ..['1'] = 'same'
+      ..['2'] = 'same';
+    await pumpTestApp(tester, media: media);
+    await tester.tap(find.byIcon(Icons.smart_display_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MediaThumbnail).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ViewerScreen), findsOneWidget);
+
+    // The strip never shows on a video, with the controls or without.
+    expect(find.byType(GroupStrip), findsNothing);
+    await tester.tapAt(
+      tester.getCenter(find.byType(PageView)) + const Offset(0, -200),
+    );
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupStrip), findsNothing);
+    // The playback controls and the bar leave together, as before.
+    expect(find.byType(Slider).hitTestable(), findsNothing);
+    expect(
+      find.byIcon(Icons.delete_outline_rounded).hitTestable(),
+      findsNothing,
     );
   });
 }
