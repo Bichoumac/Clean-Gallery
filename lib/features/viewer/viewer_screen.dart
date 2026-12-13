@@ -13,6 +13,7 @@ import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
 import 'package:clean_gallery/domain/enums.dart';
 import 'package:clean_gallery/domain/media_item.dart';
+import 'package:clean_gallery/domain/trashed_item.dart';
 import 'package:clean_gallery/features/duplicates/manual_group_actions.dart';
 import 'package:clean_gallery/features/user_albums/user_album_actions.dart';
 import 'package:clean_gallery/features/viewer/group_strip.dart';
@@ -342,6 +343,48 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     if (saved != null && mounted) setState(() => _pendingTarget = saved);
   }
 
+  /// Takes [item] out of the trash. The viewer follows the trash list: the
+  /// item leaves it, and the next trashed item takes its place (the viewer
+  /// closes when none is left).
+  Future<void> _restoreFromTrash(MediaItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    unawaited(HapticFeedback.selectionClick());
+    await ref.read(mediaActionsProvider).restore([item.id]);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.restoredSnack(1))));
+  }
+
+  /// Deletes [item] for good after the usual confirmation, with no Undo. The
+  /// viewer then moves on to the next trashed item, or closes.
+  Future<void> _deleteFromTrash(MediaItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.trashDeleteConfirmTitle(1)),
+        content: Text(l10n.trashDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.actionDelete),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false)) return;
+    final done = await ref.read(mediaActionsProvider).deleteForever([item]);
+    if (!done) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.trashDeleteDeclined)));
+    }
+  }
+
   /// Opens the editor on [photo], then shows the photo it saved.
   Future<void> _edit(MediaItem photo) async {
     final saved = await context.push<String>(AppRoutes.editor, extra: photo);
@@ -397,13 +440,22 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final items =
-        ref.watch(visibleMediaListProvider(widget.args.selection)).value ??
-        const <MediaItem>[];
+    final fromTrash = widget.args.fromTrash;
+    // From the trash the viewer browses the trashed items (the library
+    // lists hide them), live: an item restored or deleted leaves the list.
+    final trashList = fromTrash ? ref.watch(trashItemsProvider) : null;
+    final list = trashList != null
+        ? trashList.whenData((entries) => [for (final e in entries) e.item])
+        : ref.watch(visibleMediaListProvider(widget.args.selection));
+    final items = list.value ?? const <MediaItem>[];
+    final trashEntries = {
+      for (final entry in trashList?.value ?? const <TrashedItem>[])
+        entry.item.id: entry,
+    };
     final index = items.isEmpty ? 0 : _index.clamp(0, items.length - 1);
-    final loaded = ref
-        .watch(visibleMediaListProvider(widget.args.selection))
-        .hasValue;
+    // The last item left the list: the page view moved to the new last one.
+    if (items.isNotEmpty) _index = index;
+    final loaded = list.hasValue;
     if (loaded && items.isEmpty && !_closing) {
       // Everything was moved to the trash: nothing left to show.
       _closing = true;
@@ -418,9 +470,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     });
     // While the groups are recomputed their old value is stale (a group
     // just deleted would come back): look up when the new ones arrive.
-    final groupsState = ref.watch(libraryGroupsByItemProvider);
+    // The trash has no groups: its items are out of every group.
+    final groupsState = fromTrash
+        ? null
+        : ref.watch(libraryGroupsByItemProvider);
     // (After an error `value` is the previous, stale value too.)
-    final groups = groupsState.isLoading || groupsState.hasError
+    final groups =
+        groupsState == null || groupsState.isLoading || groupsState.hasError
         ? null
         : groupsState.value;
     if (_groupFor == null && groups != null && items.isNotEmpty) {
@@ -449,7 +505,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         }
       }
     }
-    final group = _group;
+    final group = fromTrash ? null : _group;
     final shown = items.isEmpty ? null : items[index];
     final inGroup =
         shown != null && (group?.items.any((m) => m.id == shown.id) ?? false);
@@ -567,6 +623,19 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                     child: _ActionBar(
                                       item: items[index],
                                       onEdit: () => _edit(items[index]),
+                                      trash: fromTrash
+                                          ? trashEntries[items[index].id]
+                                          : null,
+                                      onRestore: fromTrash
+                                          ? () => unawaited(
+                                              _restoreFromTrash(items[index]),
+                                            )
+                                          : null,
+                                      onDeleteForever: fromTrash
+                                          ? () => unawaited(
+                                              _deleteFromTrash(items[index]),
+                                            )
+                                          : null,
                                     ),
                                   ),
                                 ),
@@ -673,7 +742,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                               ),
                               child: _TopBar(
                                 item: items[index],
-                                onScan: () => _scanDocument(items[index]),
+                                onScan: fromTrash
+                                    ? null
+                                    : () => _scanDocument(items[index]),
                               ),
                             ),
                           ),
@@ -767,7 +838,9 @@ class _TopBar extends StatelessWidget {
   const _TopBar({required this.item, required this.onScan});
 
   final MediaItem item;
-  final VoidCallback onScan;
+
+  /// Opens the scanner; null for an item of the trash (no scan button).
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context) {
@@ -812,7 +885,7 @@ class _TopBar extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!item.isVideo)
+              if (!item.isVideo && onScan != null)
                 IconButton(
                   tooltip: AppLocalizations.of(context).scanAction,
                   color: Colors.white,
@@ -838,14 +911,28 @@ const viewerActionBarKey = Key('viewer-action-bar');
 /// of the thumb: share, favorite, edit (photos), add to album, details,
 /// move to trash.
 class _ActionBar extends ConsumerWidget {
-  const _ActionBar({required this.item, required this.onEdit});
+  const _ActionBar({
+    required this.item,
+    required this.onEdit,
+    this.trash,
+    this.onRestore,
+    this.onDeleteForever,
+  });
 
   final MediaItem item;
   final VoidCallback onEdit;
 
+  /// The trash entry of [item] when the viewer was opened from the Trash:
+  /// the bar then offers Restore and Delete for good instead of share, edit
+  /// and move to trash.
+  final TrashedItem? trash;
+  final VoidCallback? onRestore;
+  final VoidCallback? onDeleteForever;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final inTrash = onRestore != null;
     return SafeArea(
       top: false,
       child: SizedBox(
@@ -854,12 +941,13 @@ class _ActionBar extends ConsumerWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            IconButton(
-              tooltip: l10n.actionShare,
-              color: Colors.white,
-              onPressed: () => shareWithOptions(context, ref, [item]),
-              icon: const Icon(Icons.share_rounded),
-            ),
+            if (!inTrash)
+              IconButton(
+                tooltip: l10n.actionShare,
+                color: Colors.white,
+                onPressed: () => shareWithOptions(context, ref, [item]),
+                icon: const Icon(Icons.share_rounded),
+              ),
             IconButton(
               tooltip: item.isFavorite
                   ? l10n.actionUnfavorite
@@ -872,7 +960,7 @@ class _ActionBar extends ConsumerWidget {
                     : Icons.favorite_border_rounded,
               ),
             ),
-            if (!item.isVideo)
+            if (!item.isVideo && !inTrash)
               IconButton(
                 tooltip: l10n.actionEdit,
                 color: Colors.white,
@@ -888,15 +976,33 @@ class _ActionBar extends ConsumerWidget {
             IconButton(
               tooltip: l10n.actionInfo,
               color: Colors.white,
-              onPressed: () => showInfoPanel(context, item),
+              onPressed: () => showInfoPanel(
+                context,
+                item,
+                daysLeft: trash?.daysLeft(DateTime.now()),
+              ),
               icon: const Icon(Icons.info_outline_rounded),
             ),
-            IconButton(
-              tooltip: l10n.actionTrash,
-              color: Colors.white,
-              onPressed: () => trashWithUndo(context, ref, [item]),
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
+            if (inTrash) ...[
+              IconButton(
+                tooltip: l10n.actionRestore,
+                color: Colors.white,
+                onPressed: onRestore,
+                icon: const Icon(Icons.restore_rounded),
+              ),
+              IconButton(
+                tooltip: l10n.actionDeleteForever,
+                color: Colors.white,
+                onPressed: onDeleteForever,
+                icon: const Icon(Icons.delete_forever_rounded),
+              ),
+            ] else
+              IconButton(
+                tooltip: l10n.actionTrash,
+                color: Colors.white,
+                onPressed: () => trashWithUndo(context, ref, [item]),
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
           ],
         ),
       ),

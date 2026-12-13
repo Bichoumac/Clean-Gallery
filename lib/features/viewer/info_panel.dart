@@ -17,16 +17,22 @@ import 'package:intl/intl.dart';
 /// Opens the info panel of [item] over the viewer.
 ///
 /// See `docs/features/viewer.md#info-panel`.
-Future<void> showInfoPanel(BuildContext context, MediaItem item) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black26,
-      elevation: 0,
-      builder: (context) => InfoPanel(item: item),
-    );
+///
+/// [daysLeft] is set for an item of the trash: the days before it is deleted
+/// for good.
+Future<void> showInfoPanel(
+  BuildContext context,
+  MediaItem item, {
+  int? daysLeft,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  barrierColor: Colors.black26,
+  elevation: 0,
+  builder: (context) => InfoPanel(item: item, daysLeft: daysLeft),
+);
 
 /// Bottom sheet with everything known about [item], over a blurred,
 /// translucent background so the photo stays visible behind it: date and
@@ -36,10 +42,13 @@ Future<void> showInfoPanel(BuildContext context, MediaItem item) =>
 /// file's header has been read.
 class InfoPanel extends ConsumerWidget {
   /// Creates the panel.
-  const InfoPanel({required this.item, super.key});
+  const InfoPanel({required this.item, this.daysLeft, super.key});
 
   /// The item described.
   final MediaItem item;
+
+  /// Days left before [item] is deleted for good, when it is in the trash.
+  final int? daysLeft;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,6 +132,11 @@ class InfoPanel extends ConsumerWidget {
                         null => null,
                       },
                     ),
+                    if (daysLeft case final days?)
+                      _InfoRow(
+                        icon: Icons.auto_delete_outlined,
+                        value: l10n.infoTrashDaysLeft(days),
+                      ),
                     if (item.fileName case final name?)
                       _InfoRow(
                         icon: item.isVideo

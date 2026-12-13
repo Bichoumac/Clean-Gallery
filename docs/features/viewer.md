@@ -2,7 +2,7 @@
 
 Full-screen photo and video viewer, opened from any grid.
 
-Last updated: 2026-12-13 — Issue #25
+Last updated: 2026-12-13 — Issue #26
 
 ## Purpose
 
@@ -24,6 +24,20 @@ Show one item at a time, full screen, with swiping between the items of the grid
 7. The top bar shows the back button, date and file name, and for photos **Scan a document** ([scan.md](scan.md)); after saving, the viewer shows the page. The **actions** are at the bottom, within reach of the thumb (product owner, 2026-10-28): **share**, **favorite**, **edit** (photos only, the [editor](editor.md); after saving, the viewer shows the new photo), **add to album** ([user-albums.md](user-albums.md)), **details** (the [info panel](#info-panel)), **move to trash** (with *Undo*); after trashing, the next item is shown, and the viewer closes when nothing is left. The group strip (when it shows) and the action bar are the Scaffold's bottom bar, so the *Moved to trash · Undo* snackbar floats above them, with the usual 10 dp gap, whether or not the strip is there: the trash button stays free, several photos can be trashed in a row, and *Undo* still restores the last one. The bar keeps its place while the controls are hidden, and so does the snackbar. Known limit: in landscape on a short screen, the snackbar can cover the top bar while a group strip shows.
 8. Back returns to the grid.
 9. **A photo in a duplicate group** (identical copies, burst or similar photos): the [group strip](#group-strip) at the bottom, whose thumbnails stay when the controls are hidden (clean mode).
+10. **A trashed item opened from the Trash**: the viewer browses the trash only, with the action bar of [Opened from the Trash](#opened-from-the-trash).
+
+## Opened from the Trash
+
+Asked by the product owner for issue #26: the Trash behaves like a regular album ([trash.md](trash.md#user-flows)).
+
+- **Opened** by a tap on a trashed item in Albums → Trash. It opens full screen with swipe, zoom and the details panel, like any other item.
+- **Browses trashed items only**: swiping moves through the trash items, never through the library. Items that are not trashed are not shown.
+- **Action bar**: **Restore** and **Delete for good** replace share, edit and move to trash. Delete for good asks for the usual confirmation and has no *Undo*. Favorite, add to album and details stay. The scan button of the top bar is hidden.
+- **Browsing**: `ViewerArgs.trash` makes the viewer read `trashItemsProvider` (most recently trashed first, the order of the Trash screen) instead of `visibleMediaListProvider`, which hides trashed items. The list is live, so an item that leaves the trash leaves the viewer.
+- **Restore** brings the item back to the library, with a *Restored* snackbar. The item leaves the browsing list, so the viewer shows the next trashed item (the previous one when it was the last) and closes when the trash is empty. The simplest correct behaviour: no frozen copy of the list, no extra state.
+- **Delete for good** asks the usual confirmation (*Delete 1 item for good?*), then follows the existing purge path (`MediaActions.deleteForever`: system prompt, forget in the trash, albums and groups). Same move to the next item, or close. No *Undo*; if the system prompt is declined, the item stays and a snackbar says nothing was deleted.
+- **Days left**: the number of days before the item is deleted for good is shown in the [info panel](#info-panel), not in the action bar.
+- Not changed by this section: the controls, clean mode and the swipe rules above apply as usual; the group strip and the *Undo* snackbar of a move to the trash do not apply, since nothing is moved to the trash here.
 
 ## Group strip
 
@@ -74,6 +88,7 @@ The brief: "a bottom sheet that slides up with a translucent blurred background 
 
 - Opened with the **details** button (ⓘ) of the top bar; closed by pulling it down, tapping the photo above it, or Back. **Pulling down** works from anywhere on the panel once its content is scrolled to the top: the panel follows the finger, closes past 96 px or on a downward fling, and slides back otherwise (`_PullToDismiss`; the sheet's own drag never got the gesture, which the scroll view took; product owner, 2026-10-28).
 - A modal bottom sheet over a `BackdropFilter` blur (σ 22) and 40 % black (σ 30 and 55 % until 2026-10-28, made more transparent at the product owner's request), at most 90 % of the screen high, scrolling when longer. Its content ends above the system navigation bar: the sheet is drawn edge to edge, and on the device the last rows were hidden under that bar at first (75 % high, no bottom inset; product owner, 2026-10-27).
+- **Days left** (only for an item opened from the Trash, issue #26): the days left before the item is deleted for good, as on the Trash screen. Shown in the panel, not in the action bar.
 - What the index already knows shows at once: date, name, path, resolution and megapixels, size, video duration. The rest is read when the panel opens (`mediaInfoProvider` in [media_info.dart](../../lib/features/viewer/media_info.dart)), with a small spinner until then:
   - **Date source**, from the media index (`MediaIndexRepository.dateSource`): *From the photo's metadata (EXIF)*, *From the file name*, or *File date* (also when corrected dates are turned off in Settings, since the date shown is then the system's);
   - **Camera metadata**, from the file's EXIF header (`MediaSource.metadata`, native `mediaMetadata`, [platform-android.md](../platform-android.md#native-channel-clean_galleryplatform)): camera (maker and model, the maker once), lens, then ISO, aperture (`f/1.8`), shutter speed (`1/125 s`) and focal length (`5.4 mm · 24 mm equivalent`) as small tiles;

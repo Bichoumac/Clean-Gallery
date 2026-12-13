@@ -164,10 +164,24 @@ abstract final class SwipeRoutes {
 @immutable
 final class ViewerArgs {
   /// Creates viewer arguments.
-  const ViewerArgs({required this.selection, required this.initialIndex});
+  const ViewerArgs({
+    required this.selection,
+    required this.initialIndex,
+    this.fromTrash = false,
+  });
+
+  /// Opens the viewer on the app trash: it browses the trashed items (in
+  /// the order of the Trash screen), and its action bar offers Restore and
+  /// Delete for good. [selection] is not used then.
+  const ViewerArgs.trash({required this.initialIndex})
+    : selection = MediaSelection.all,
+      fromTrash = true;
 
   /// Items to swipe through.
   final MediaSelection selection;
+
+  /// Whether the viewer browses the trash instead of [selection].
+  final bool fromTrash;
 
   /// Index in [selection] of the item shown first.
   final int initialIndex;
