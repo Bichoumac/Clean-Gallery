@@ -2,7 +2,7 @@
 
 Algorithms that work out facts about photos and videos on the device: capture dates, exact duplicates, bursts, similar photos, screenshots, and blurry or dark photos. This file lists each algorithm, its thresholds and their rationale, and performance notes.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Overview
 
@@ -166,6 +166,10 @@ Each member of a group is stored with the confidence (0 to 1) of its closest mat
 ### Not duplicates
 
 A **Not duplicates** button under each similar group stores every pair of its shown photos in `ignored_pairs`. The group disappears at once and the photos are never grouped together again, even after **Analyze the library again**. A photo of the group can still be grouped with other photos.
+
+### Ungrouped copies and bursts
+
+**Ungroup** and *Remove from group* on identical copies or a burst (1.2.1) store the pairs taken apart in `ignored_pairs` with `certain` set. When the certain groups are rebuilt, `splitApart` cuts each so that no such pair is in the same part, and drops parts of one item. Pairs of *Not duplicates* do not have the flag, so copies in a similar group stay grouped ([ADR 0038](decisions/0038-ungroup-what-the-app-found.md)).
 
 ### Performance
 

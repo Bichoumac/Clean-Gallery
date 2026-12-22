@@ -800,7 +800,8 @@ class _Member extends StatelessWidget {
           Text(
             formatMediaDate(context, item.takenAt),
             style: details,
-            maxLines: 1,
+            // Two with large text: the time tells near copies apart.
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           // Where each copy is tells them apart; shown in full, since the

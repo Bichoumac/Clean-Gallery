@@ -32,4 +32,4 @@
 <li>Logiciel libre sous licence GNU GPL v3</li>
 </ul>
 
-<p>Android 11 ou plus récent. En français et en anglais.</p>
+<p>Conçu pour Android 14 ou plus récent ; s'installe à partir d'Android 11. En français et en anglais.</p>

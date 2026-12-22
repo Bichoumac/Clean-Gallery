@@ -2,7 +2,7 @@
 
 Browsing the device's photos and videos: the Camera and Videos timelines, the Albums tab and album pages.
 
-Last updated: 2026-11-11 — Issue #19
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -188,6 +188,7 @@ Tables: `assets` (the index), `trash_entries`, `settings` (`media_index_version`
 - **First launch**: lists show a skeleton until the first sync completes, then fill from the newest items as the library is indexed.
 - **Same item twice on a page** (album covers): Hero is disabled on covers, since Hero tags must be unique per route.
 - **Thumbnail failure**: a broken-image icon replaces the thumbnail.
+- **A selected item that leaves the list** (a sync, another app) leaves the selection too, which ends when it is empty (1.2.1).
 
 ## Tests
 

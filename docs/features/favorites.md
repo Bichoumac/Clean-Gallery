@@ -2,7 +2,7 @@
 
 Favorites shared with the system gallery: the heart in Clean Gallery is the same as in Google Photos or Samsung Gallery.
 
-Last updated: 2026-10-26 — Milestone M3
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -35,6 +35,7 @@ Read and write MediaStore's `IS_FAVORITE` flag, so favorites follow the user acr
 - **User declines**: nothing changes; a snackbar says so.
 - **Another request already open** (`busy`): treated like a decline.
 - **Mixed selection**: one tap makes all of them favorites.
+- **Thousands of items**: sent in several requests, one after the other; Android refuses more than 2,000 at once (1.2.1).
 
 ## Tests
 

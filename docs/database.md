@@ -2,7 +2,7 @@
 
 The app stores its index, analysis results, trash, albums, saved slideshows, memories, rituals and settings in a local SQLite database managed by Drift. It runs on a background isolate so queries never block the UI. This file lists the schema, indexes and migration history.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-22 — Release 1.2.1
 
 Source: [tables.dart](../lib/core/database/tables.dart), [app_database.dart](../lib/core/database/app_database.dart).
 
@@ -74,14 +74,17 @@ Primary key: (`group_id`, `asset_id`).
 
 ### `ignored_pairs`
 
-Pairs the user marked as "not duplicates" (M4): every pair of a similar group's shown photos. Always stored with `asset_a < asset_b`. The similar photo search never joins them. Kept by *Analyze the library again*; removed with their asset (cascade).
+Pairs the user marked as "not duplicates" (M4): every pair of a similar group's shown photos. Always stored with `asset_a < asset_b`. The similar photo search never joins them. Since 1.2.1 also the pairs of a group of identical copies or a burst that the user ungrouped, with `certain` set: those kinds never join them either ([ADR 0038](decisions/0038-ungroup-what-the-app-found.md)). Kept by *Analyze the library again*; removed with their asset (cascade).
 
 | Column | Type |
 | --- | --- |
 | `asset_a` | INTEGER FK → `assets.id` |
 | `asset_b` | INTEGER FK → `assets.id` |
+| `certain` | BOOLEAN, default `false`: also apart in identical copies and bursts (schema version 9) |
 
 Primary key: (`asset_a`, `asset_b`).
+
+Queries on many ids use `among` ([among.dart](../lib/core/database/among.dart)), one JSON variable for the whole list, not `isIn`: SQLite limits the number of variables.
 
 ### Manual duplicate groups
 
@@ -275,3 +278,4 @@ Every schema change:
 | 7 | M9 | Tables `slideshows`, `slideshow_items`, `memories` and `rituals`, index `slideshow_items_asset`. |
 | 2 | M3 | Media index: `assets.bucket_id`, `taken_at`, `media_revision`; indexes `assets_taken_at`, `assets_bucket_id`. The table is rebuilt (`alterTable`): rows written by the M2 trash move their date from `capture_at` to `taken_at`, since `capture_at` is now reserved for the engine. |
 | 8 | Issue #24 | Tables `manual_groups` and `manual_group_items`, index `manual_group_items_asset` (manual duplicate groups). Nothing is read again; the analysis's tables are unchanged. |
+| 9 | 1.2.1 | `ignored_pairs.certain`, `false` for the existing pairs. Nothing is read again. |

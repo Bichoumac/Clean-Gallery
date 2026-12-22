@@ -2,7 +2,7 @@
 
 Where deleted items go first: Android's trash (the default) or Clean Gallery's own trash, as set in Settings ([ADR 0037](../decisions/0037-use-the-system-trash.md)). Items are deleted from the device only from a trash, with the user's confirmation.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -101,6 +101,7 @@ Trashed items are hidden in two ways:
 - **"Later" on the expiry prompt**: asked again the next day.
 - **Item deleted by another app while in the trash**: the next index sync finds it gone and removes its entry ([library.md](library.md#media-index)). With limited access, trashed items missing from the shared set are kept, since they may still exist.
 - **Retention changed**: applies to items trashed afterwards; existing entries keep their expiry date.
+- **A partial restore** says how many items came back. An item gone meanwhile leaves the selection (1.2.1).
 
 ## Tests
 

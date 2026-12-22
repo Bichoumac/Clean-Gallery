@@ -2,7 +2,7 @@
 
 Status of each milestone, what is done, known issues and next steps. Update this file at the end of every milestone.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Milestones
 
@@ -34,6 +34,7 @@ Last updated: 2026-12-13 — Issue #28
 | — | Default trash destination is Android's trash (ADR 0037 amendment, setting shown) | Branch `feat/default-android-trash`, see [below](#default-trash-destination-android) |
 | — | Issue #41 (follow-ups of the viewer strip and the trash) | Branch `fix/followups-viewer-trash`, see [below](#issue-41-follow-ups-of-the-viewer-strip-and-the-trash) |
 | — | Fixes: Trash viewer follows the item, deleting for good forgets slideshows | Branch `fix/trash-viewer-item-and-slideshow-forget`, see [below](#fixes-trash-viewer-position-and-slideshow-forget) |
+| — | Bug hunt of 1.2.0, new viewer bar, easier grouping | Branch `fix/bug-hunt-1.2.1`, **1.2.1**, see [bug-hunt-1.2.1.md](bug-hunt-1.2.1.md) |
 | — | Visual refresh: Éclat Soleil identity, logo and icon | Merged into `main` (PR #13), tried on the phone 2026-11-05 |
 
 M8 to M10 were added at the product owner's request on 2026-11-01; monetization and polish moved from M8 and M9.

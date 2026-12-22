@@ -1,0 +1,6 @@
+• Groupez et dégroupez des photos en un geste, partout
+• Nouvelle barre du bas dans la visionneuse, plus nette en plein écran
+• Enregistrer une photo modifiée depuis Download fonctionne
+• Le diaporama et sa musique se mettent en pause quand vous quittez l'appli
+• Les photos s'affichent sur Android 11 et 12
+• Nombreuses corrections : mode tri, corbeille, gros texte, paysage

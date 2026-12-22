@@ -32,4 +32,4 @@
 <li>Free software under the GNU GPL v3</li>
 </ul>
 
-<p>Android 11 or later. In English and French.</p>
+<p>Made for Android 14 or later; installs from Android 11. In English and French.</p>

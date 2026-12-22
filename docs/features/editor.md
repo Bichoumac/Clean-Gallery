@@ -2,7 +2,7 @@
 
 Editing a photo and saving the result as a new photo: crop, straighten, rotate, flip; filters; enhance, color adjustments, vignette; pencil, blur, pixelate; texts.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -52,6 +52,8 @@ The brief's "Editing and filters". Built in M6 part 2 (2026-10-28), then extende
 - A failed native save deletes the half-written row; the editor stays open with the edit.
 - The text dialog owns its controller: it was disposed while the dialog was closing (crash in tests).
 - **Blur and pixelate covered the whole photo on the phone** (product owner, 2026-10-29): the area was a layer masked with `BlendMode.dstIn`, which Impeller did not apply, although tests (another renderer) passed. Now a clip to the line's area; the discs and bands all turn clockwise so that their overlaps are not holes.
+- **A photo that cannot be read**: "This photo can't be read." instead of an endless wait (1.2.1).
+- **A folder that takes no image** (`Download/`): the copy goes to `Pictures/` (1.2.1).
 
 ## Tests
 

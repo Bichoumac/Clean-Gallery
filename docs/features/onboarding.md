@@ -2,7 +2,7 @@
 
 First-launch flow that states the privacy promise and asks for the permissions the app needs.
 
-Last updated: 2026-11-08 — Milestone M12
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -61,6 +61,7 @@ The first page is a poster (its text since M12: *Your photos never leave your de
 - **Denied**: the user can continue; a message says the permission can be changed later in Settings.
 - **"Media management" unavailable** (Android 11, or no settings screen on the device): the button does nothing and the app falls back to MediaStore confirmation prompts.
 - **App killed during onboarding**: the flag is only written at the end, so onboarding restarts from the first page.
+- **Android 11 and 12**: one storage permission is asked in place of the photo and video ones. Access given in the system settings is noticed on return (1.2.1).
 
 ## Tests
 
