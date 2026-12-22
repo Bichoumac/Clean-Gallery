@@ -172,6 +172,17 @@ abstract final class AppTheme {
         selectedColor: scheme.primaryContainer,
         secondarySelectedColor: scheme.primaryContainer,
         checkmarkColor: scheme.onPrimaryContainer,
+        // Dark on the accent: Flutter's own color for a selected chip is
+        // white in the light theme, unreadable there.
+        labelStyle: textTheme.labelLarge?.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? scheme.onSurface.withValues(alpha: 0.38)
+                : states.contains(WidgetState.selected)
+                ? scheme.onPrimaryContainer
+                : scheme.onSurfaceVariant,
+          ),
+        ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
