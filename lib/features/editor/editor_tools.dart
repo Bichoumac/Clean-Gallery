@@ -1,3 +1,4 @@
+import 'package:clean_gallery/core/media/media_formatting.dart';
 import 'package:clean_gallery/core/widgets/steady_slider.dart';
 import 'package:clean_gallery/domain/photo_edit.dart';
 import 'package:clean_gallery/features/editor/color_picker.dart';
@@ -289,9 +290,9 @@ class CropTools extends StatelessWidget {
                     min: -45,
                     max: 45,
                     steps: 180,
-                    label: '${angle.toStringAsFixed(1)}°',
+                    label: formatAngle(context, angle),
                     semanticFormatterCallback: (v) =>
-                        '${l10n.editorStraighten} ${v.toStringAsFixed(1)}°',
+                        '${l10n.editorStraighten} ${formatAngle(context, v)}',
                     onChanged: onAngle,
                   ),
                 ),
@@ -299,7 +300,7 @@ class CropTools extends StatelessWidget {
               // Tap the value to straighten no more.
               TextButton(
                 onPressed: angle == 0 ? null : () => onAngle(0),
-                child: Text('${angle.toStringAsFixed(1)}°'),
+                child: Text(formatAngle(context, angle)),
               ),
             ],
           ),

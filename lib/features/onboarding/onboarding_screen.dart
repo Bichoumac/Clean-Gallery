@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clean_gallery/core/brand/petal_mark.dart';
 import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/core/theme/app_theme.dart';
@@ -27,6 +29,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -45,6 +48,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _finish() async {
     await ref.read(onboardingCompletedProvider.notifier).markCompleted();
+  }
+
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(
+        ref.read(onboardingControllerProvider.notifier).refreshAccess(),
+      ),
+    );
   }
 
   @override

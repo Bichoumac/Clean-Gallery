@@ -213,13 +213,13 @@ void main() {
     await tester.pumpAndSettle();
     await openPhoto(tester, 1);
     expect(shownName(tester), 'IMG_2.jpg');
-    expect(find.text('3 duplicates · tap to compare'), findsOneWidget);
+    expect(find.text('3 duplicates'), findsOneWidget);
 
     await tester.tap(trashButton);
     await tester.pumpAndSettle();
     expect(shownName(tester), 'IMG_3.jpg');
     final strip = tester.widget<GroupStrip>(find.byType(GroupStrip));
     expect(strip.group.items.map((i) => i.id).toSet(), {'3', '4'});
-    expect(find.text('2 duplicates · tap to compare'), findsOneWidget);
+    expect(find.text('2 duplicates'), findsOneWidget);
   });
 }

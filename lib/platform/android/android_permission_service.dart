@@ -3,27 +3,41 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 
 /// Android implementation of [PermissionService] built on `permission_handler`.
 ///
-/// `permission_handler` maps [ph.Permission.photos] and [ph.Permission.videos]
-/// to `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` on Android 13+, and to
-/// `READ_EXTERNAL_STORAGE` on Android 11 and 12.
+/// Android 13+ has a permission for photos and one for videos. Android 11 and
+/// 12 have a single one for the shared storage, which `permission_handler`
+/// only asks for as [ph.Permission.storage]: there, [ph.Permission.photos]
+/// and [ph.Permission.videos] are always denied, with no prompt.
 final class AndroidPermissionService implements PermissionService {
+  /// Creates the service.
+  AndroidPermissionService({required this.sdkVersion});
+
+  /// Reads the Android version of the phone.
+  final Future<int> Function() sdkVersion;
+
+  /// First version with a permission for each kind of media (Android 13).
+  static const _splitMedia = 33;
+
+  late final Future<List<ph.Permission>> _media = sdkVersion().then(
+    (version) => version < _splitMedia
+        ? const [ph.Permission.storage]
+        : const [ph.Permission.photos, ph.Permission.videos],
+  );
+
   @override
-  Future<MediaAccess> mediaAccess() async {
-    final photos = await ph.Permission.photos.status;
-    final videos = await ph.Permission.videos.status;
-    return _combine(photos, videos);
-  }
+  Future<MediaAccess> mediaAccess() async => _combine([
+    for (final permission in await _media) await permission.status,
+  ]);
 
   @override
   Future<MediaAccess> requestMediaAccess() async {
-    final statuses = await [
-      ph.Permission.photos,
-      ph.Permission.videos,
-    ].request();
-    return _combine(
-      statuses[ph.Permission.photos] ?? ph.PermissionStatus.denied,
-      statuses[ph.Permission.videos] ?? ph.PermissionStatus.denied,
-    );
+    final permissions = await _media;
+    final asked = await _mayPrompt(permissions);
+    final statuses = await permissions.request();
+    final access = _combine(statuses.values);
+    if (access == MediaAccess.denied) {
+      await _openSettingsIfBlocked(permissions, couldPrompt: asked);
+    }
+    return access;
   }
 
   @override
@@ -32,24 +46,52 @@ final class AndroidPermissionService implements PermissionService {
 
   @override
   Future<bool> requestLocationAccess() async {
+    const permissions = [ph.Permission.accessMediaLocation];
+    final asked = await _mayPrompt(permissions);
     final status = await ph.Permission.accessMediaLocation.request();
+    if (!status.isGranted) {
+      await _openSettingsIfBlocked(permissions, couldPrompt: asked);
+    }
     return status.isGranted;
+  }
+
+  /// Whether Android would explain the request first: it was denied once, so
+  /// its prompt can still show.
+  Future<bool> _mayPrompt(List<ph.Permission> permissions) async {
+    for (final permission in permissions) {
+      if (await permission.shouldShowRequestRationale) return true;
+    }
+    return false;
+  }
+
+  /// After two refusals Android shows no prompt any more, and a button that
+  /// asks again would do nothing: opens the app's settings instead, unless
+  /// the user just refused in a prompt ([couldPrompt]).
+  Future<void> _openSettingsIfBlocked(
+    List<ph.Permission> permissions, {
+    required bool couldPrompt,
+  }) async {
+    if (couldPrompt) return;
+    for (final permission in permissions) {
+      if (await permission.isPermanentlyDenied) {
+        await openAppSettings();
+        return;
+      }
+    }
   }
 
   @override
   Future<void> openAppSettings() => ph.openAppSettings();
 
-  /// Reduces the photo and video statuses to one [MediaAccess] value.
+  /// Reduces the statuses of the media permissions to one [MediaAccess].
   ///
-  /// Both must be granted for [MediaAccess.granted]. A limited photo grant
+  /// All must be granted for [MediaAccess.granted]. A limited photo grant
   /// (Android 14+ partial access) is reported as [MediaAccess.limited].
-  MediaAccess _combine(ph.PermissionStatus photos, ph.PermissionStatus videos) {
-    if (photos.isGranted && videos.isGranted) {
+  MediaAccess _combine(Iterable<ph.PermissionStatus> statuses) {
+    if (statuses.every((status) => status.isGranted)) {
       return MediaAccess.granted;
     }
-    if (photos.isLimited || videos.isLimited) {
-      return MediaAccess.limited;
-    }
+    if (statuses.any((status) => status.isLimited)) return MediaAccess.limited;
     return MediaAccess.denied;
   }
 }

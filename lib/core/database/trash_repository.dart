@@ -1,3 +1,4 @@
+import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:clean_gallery/domain/media_item.dart';
@@ -79,14 +80,14 @@ final class TrashRepository {
     final keys = [for (final id in ids) int.parse(id)];
     return (_db.delete(
       _db.trashEntries,
-    )..where((t) => t.assetId.isIn(keys))).go();
+    )..where((t) => t.assetId.among(keys))).go();
   }
 
   /// Forgets items deleted for good: their trash entries and asset rows.
   Future<void> forget(Iterable<String> ids) {
     final keys = [for (final id in ids) int.parse(id)];
     // Deleting the asset rows cascades to their trash entries.
-    return (_db.delete(_db.assets)..where((t) => t.id.isIn(keys))).go();
+    return (_db.delete(_db.assets)..where((t) => t.id.among(keys))).go();
   }
 
   JoinedSelectStatement<HasResultSet, dynamic> _itemsQuery() =>

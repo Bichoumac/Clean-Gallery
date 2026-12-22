@@ -105,4 +105,15 @@ void main() {
     expect(gray.height, 75);
     expect(gray.pixels.first, 255);
   });
+
+  test('isPage accepts a page, not crossed or lined up corners', () {
+    expect(isPage(defaultCorners), isTrue);
+    expect(isPage([(0.2, 0.1), (0.9, 0.2), (0.8, 0.9), (0.1, 0.7)]), isTrue);
+    final [a, b, c, d] = defaultCorners;
+    expect(isPage([b, a, c, d]), isFalse, reason: 'crossed');
+    expect(isPage([a, a, c, d]), isFalse, reason: 'two at one place');
+    expect(isPage([a, b, (0.5, 0.08), d]), isFalse, reason: 'in line');
+    expect(isPage([a, d, c, b]), isFalse, reason: 'mirrored');
+    expect(isPage([a, b, (0.3, 0.3), d]), isFalse, reason: 'dented');
+  });
 }

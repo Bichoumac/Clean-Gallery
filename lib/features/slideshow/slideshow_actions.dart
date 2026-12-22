@@ -85,6 +85,7 @@ Future<SlideshowChoice?> showSlideshowOptions(
   DateFilter? period,
   bool asDefaults = false,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final settings = ref.read(appSettingsControllerProvider.notifier);
   final before = ref.read(appSettingsControllerProvider).slideshowOptions;
   final chosen = await showModalBottomSheet<SlideshowChoice>(
@@ -102,21 +103,26 @@ Future<SlideshowChoice?> showSlideshowOptions(
   await settings.setSlideshowOptions(chosen.options);
   if (before.music case DeviceMusic(:final uri)
       when chosen.options.music != before.music) {
-    await releaseUnusedMusic(ref, uri);
+    await releaseUnusedMusic(container, uri);
   }
   return chosen;
 }
 
 /// Gives back the read access to the phone track [uri] when neither the
-/// defaults nor a saved slideshow use it any more.
-Future<void> releaseUnusedMusic(WidgetRef ref, String uri) async {
-  final defaults = ref.read(appSettingsControllerProvider).slideshowOptions;
+/// defaults nor a saved slideshow use it any more. Takes the [container], not
+/// a widget's `ref`: the screen may be gone by then.
+Future<void> releaseUnusedMusic(ProviderContainer container, String uri) async {
+  final defaults = container
+      .read(appSettingsControllerProvider)
+      .slideshowOptions;
   if (defaults.music case DeviceMusic(uri: final used) when used == uri) {
     return;
   }
-  final saved = await ref.read(slideshowRepositoryProvider).deviceMusicUris();
+  final saved = await container
+      .read(slideshowRepositoryProvider)
+      .deviceMusicUris();
   if (saved.contains(uri)) return;
-  await ref.read(musicPlayerProvider).release(uri);
+  await container.read(musicPlayerProvider).release(uri);
 }
 
 /// Asks for a title, proposing [title], and saves [items] in their order
@@ -179,6 +185,7 @@ Future<void> deleteSavedSlideshow(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final repository = ref.read(slideshowRepositoryProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
   final deleted = await repository.delete(slideshow.id);
   if (deleted == null) return;
   var undone = false;
@@ -200,7 +207,7 @@ Future<void> deleteSavedSlideshow(
   // Once Undo is no longer offered, its phone track may be given back.
   if (slideshow.options.music case DeviceMusic(:final uri)) {
     await snack.closed;
-    if (!undone) await releaseUnusedMusic(ref, uri);
+    if (!undone) await releaseUnusedMusic(container, uri);
   }
 }
 

@@ -55,6 +55,10 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
     with SingleTickerProviderStateMixin {
   BuiltSlideshow? _show;
   var _index = 0;
+
+  /// Bumped to show the current item from its start again (a replay, *Back*
+  /// on the first one): a new slide, even at the same position.
+  var _run = 0;
   var _paused = false;
   var _ended = false;
   var _controlsVisible = false;
@@ -74,11 +78,19 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
   late final MusicPlayer _music;
   late final PlatformBridge _bridge;
 
+  /// Pauses when the app leaves the screen: the music would go on.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     _music = ref.read(musicPlayerProvider);
     _bridge = ref.read(platformBridgeProvider);
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        if (!_paused && !_ended && _items.isNotEmpty) _togglePause();
+      },
+    );
     unawaited(_bridge.setKeepScreenOn(on: true));
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
@@ -154,8 +166,15 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
     _startItem();
   }
 
+  /// [_next] once the video at [index] is over. A video fading out can end
+  /// while the next item already shows: that one must not be skipped.
+  VoidCallback _nextAfter(int run, int index) => () {
+    if (run == _run && index == _index) _next();
+  };
+
   void _previous() {
     if (_index == 0) {
+      setState(() => _run++);
       _startItem();
       return;
     }
@@ -191,6 +210,7 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
     _fade?.cancel();
     setState(() {
       _index = 0;
+      _run++;
       _ended = false;
       _paused = false;
     });
@@ -245,6 +265,7 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _hideControls?.cancel();
     _fade?.cancel();
     _clock.dispose();
@@ -288,7 +309,7 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
                   AnimatedSwitcher(
                     duration: slideshowFade,
                     child: _Slide(
-                      key: ValueKey(_index),
+                      key: ValueKey((_run, _index)),
                       item: _items[_index],
                       options: show.options,
                       // Each photo zooms for its time and the fades around it.
@@ -297,7 +318,7 @@ class _SlideshowScreenState extends ConsumerState<SlideshowScreen>
                           slideshowFade * 2,
                       zoomOut: _index.isOdd,
                       paused: _paused || _ended,
-                      onVideoDone: _next,
+                      onVideoDone: _nextAfter(_run, _index),
                     ),
                   ),
                   if (_ended)
@@ -382,10 +403,11 @@ class _SlideState extends ConsumerState<_Slide>
   }
 
   Future<void> _openVideo() async {
+    VideoPlayerController? opening;
     try {
       final uri = await ref.read(mediaSourceProvider).videoUri(widget.item);
       if (uri == null) throw StateError('No URI for ${widget.item.id}');
-      final controller = VideoPlayerController.contentUri(uri);
+      final controller = opening = VideoPlayerController.contentUri(uri);
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
@@ -396,6 +418,7 @@ class _SlideState extends ConsumerState<_Slide>
       setState(() => _video = controller);
       if (!widget.paused) await controller.play();
     } on Object {
+      if (_video == null) unawaited(opening?.dispose());
       // Unreadable: go on with the next item.
       _finishVideo();
     }

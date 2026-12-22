@@ -3,6 +3,7 @@ import 'package:clean_gallery/analysis/burst.dart';
 import 'package:clean_gallery/analysis/capture_date.dart';
 import 'package:clean_gallery/analysis/image_quality.dart';
 import 'package:clean_gallery/analysis/screenshot.dart';
+import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
@@ -156,7 +157,8 @@ base class MediaIndexRepository {
     if (keys.isEmpty) return;
     final query = _db.delete(_db.assets)
       ..where(
-        (t) => keepTrashed ? t.id.isIn(keys) & _notTrashed(t) : t.id.isIn(keys),
+        (t) =>
+            keepTrashed ? t.id.among(keys) & _notTrashed(t) : t.id.isIn(keys),
       );
     await query.go();
   }
@@ -244,7 +246,7 @@ base class MediaIndexRepository {
   /// applied it.
   Future<void> setFavorite(Iterable<String> ids, {required bool favorite}) {
     final keys = [for (final id in ids) int.parse(id)];
-    return (_db.update(_db.assets)..where((t) => t.id.isIn(keys))).write(
+    return (_db.update(_db.assets)..where((t) => t.id.among(keys))).write(
       AssetsCompanion(isFavorite: Value(favorite)),
     );
   }
@@ -617,7 +619,7 @@ base class MediaIndexRepository {
             ..where(_db.userAlbumItems.albumId.equals(album)),
         ),
       if (selection.ids case final ids?)
-        t.id.isIn([for (final id in ids) ?int.tryParse(id)]),
+        t.id.among([for (final id in ids) ?int.tryParse(id)]),
       if (selection.area case final area?) ...[
         t.latitude.isBiggerOrEqualValue(area.south),
         t.latitude.isSmallerThanValue(area.north),

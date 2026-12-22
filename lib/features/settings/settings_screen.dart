@@ -663,6 +663,7 @@ class _PermissionsSection extends ConsumerWidget {
 
     Future<void> refreshAfter(Future<void> action) async {
       await action;
+      if (!context.mounted) return;
       ref
         ..invalidate(permissionStatusProvider)
         ..invalidate(mediaAccessProvider);

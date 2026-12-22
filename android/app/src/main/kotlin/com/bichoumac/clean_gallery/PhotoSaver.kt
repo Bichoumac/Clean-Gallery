@@ -70,7 +70,7 @@ class PhotoSaver(private val context: Context) {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "${name}_edited_${System.currentTimeMillis() / 1000}.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, folder)
+            put(MediaStore.Images.Media.RELATIVE_PATH, writableFolder(folder))
             dateTaken?.let { put(MediaStore.Images.Media.DATE_TAKEN, it) }
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
@@ -100,7 +100,20 @@ class PhotoSaver(private val context: Context) {
         return ContentUris.parseId(uri).toString()
     }
 
+    /**
+     * [folder] when MediaStore lets an app add photos there: only under
+     * `DCIM/` and `Pictures/`. A photo of `Download/`, WhatsApp or the root
+     * of the storage is saved in `Pictures/`.
+     */
+    private fun writableFolder(folder: String): String {
+        val top = folder.substringBefore('/')
+        return if (WRITABLE_FOLDERS.any { it.equals(top, ignoreCase = true) }) folder else "Pictures/"
+    }
+
     private companion object {
+        /** Top folders that accept photos (MediaProvider). */
+        val WRITABLE_FOLDERS = listOf("DCIM", "Pictures")
+
         const val JPEG_QUALITY = 95
 
         /** EXIF tags copied from the original: camera, settings, dates, place. */

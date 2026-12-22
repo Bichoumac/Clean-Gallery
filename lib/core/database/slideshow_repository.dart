@@ -1,3 +1,4 @@
+import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:clean_gallery/domain/media_item.dart';
@@ -160,14 +161,14 @@ final class SlideshowRepository {
     final keys = [for (final id in ids) ?int.tryParse(id)];
     return (_db.delete(
       _db.slideshowItems,
-    )..where((t) => t.assetId.isIn(keys))).go();
+    )..where((t) => t.assetId.among(keys))).go();
   }
 
   Future<Map<int, MediaItem>> _assets(Set<int> ids) async {
     if (ids.isEmpty) return const {};
     final rows = await (_db.select(
       _db.assets,
-    )..where((t) => t.id.isIn(ids))).get();
+    )..where((t) => t.id.among(ids))).get();
     return {
       for (final row in rows)
         row.id: row.toMediaItem(correctedDates: correctedDates),

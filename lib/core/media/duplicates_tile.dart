@@ -77,10 +77,13 @@ class DuplicatesTile extends ConsumerWidget {
                         style: theme.textTheme.titleMedium,
                       ),
                       Text(
-                        l10n.duplicatesTileSummary(
-                          extras.length,
-                          formatBytes(context, bytes),
-                        ),
+                        // Every extra may be the best of another group.
+                        extras.isEmpty
+                            ? l10n.duplicatesTileGroups(groups.length)
+                            : l10n.duplicatesTileSummary(
+                                extras.length,
+                                formatBytes(context, bytes),
+                              ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),

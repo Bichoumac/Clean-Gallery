@@ -60,6 +60,19 @@ final class MediaActions {
 
   final Ref _ref;
 
+  /// The system request in progress, and those waiting for it.
+  Future<void> _requests = Future.value();
+
+  /// Sends [request] to Android once the requests before it are answered:
+  /// it shows one prompt at a time and refuses a second one ("busy"), which
+  /// looked like the user declining.
+  Future<bool> _oneByOne(Future<bool> Function() request) {
+    final next = _requests.then((_) => request());
+    // A failed request must not block the next ones.
+    _requests = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
+
   /// Most items sent to Android in one request. Android 16 and higher
   /// refuses more than 2000; a larger batch goes in several requests.
   static const systemRequestChunk = 1000;
@@ -121,7 +134,8 @@ final class MediaActions {
       for (final entry in entries)
         if (!entry.inSystemTrash) entry.item.id,
     ];
-    if (app.isNotEmpty) await _ref.read(trashRepositoryProvider).restore(app);
+    final trash = _ref.read(trashRepositoryProvider);
+    if (app.isNotEmpty) await trash.restore(app);
     final system = [
       for (final entry in entries)
         if (entry.inSystemTrash) entry.item,
@@ -129,6 +143,8 @@ final class MediaActions {
     final back = system.isEmpty
         ? const <MediaItem>[]
         : await _restoreFromSystem(system);
+    // In both trashes: out of the app's too, or it would stay hidden.
+    if (back.isNotEmpty) await trash.restore([for (final i in back) i.id]);
     return app.length + back.length;
   }
 
@@ -152,9 +168,8 @@ final class MediaActions {
     required bool trash,
   }) async {
     try {
-      return await _ref
-          .read(platformBridgeProvider)
-          .trashMedia(chunk, trash: trash);
+      final bridge = _ref.read(platformBridgeProvider);
+      return await _oneByOne(() => bridge.trashMedia(chunk, trash: trash));
     } on PlatformException {
       return false;
     }
@@ -170,22 +185,31 @@ final class MediaActions {
   /// `false` when the user declined the system prompt.
   ///
   /// The heart switches at once (optimistic update) and switches back if
-  /// the request is declined or fails; lists are not reloaded.
+  /// the request is declined or fails; lists are not reloaded. A large batch
+  /// goes in several requests, and a declined one stops it.
   Future<bool> setFavorite(
     List<MediaItem> items, {
     required bool favorite,
   }) async {
-    final ids = [for (final item in items) item.id];
+    final bridge = _ref.read(platformBridgeProvider);
+    final index = _ref.read(mediaIndexRepositoryProvider);
+    final waiting = {for (final item in items) item.id};
     final overrides = _ref.read(favoriteOverridesProvider.notifier)
-      ..set(ids, favorite: favorite);
+      ..set([...waiting], favorite: favorite);
     try {
-      final done = await _ref
-          .read(platformBridgeProvider)
-          .setFavorite(items, favorite: favorite);
-      if (done) {
-        await _ref
-            .read(mediaIndexRepositoryProvider)
-            .setFavorite(ids, favorite: favorite);
+      for (final chunk in _chunks(items)) {
+        if (!await _oneByOne(
+          () => bridge.setFavorite(chunk, favorite: favorite),
+        )) {
+          break;
+        }
+        final ids = [for (final item in chunk) item.id];
+        await index.setFavorite(ids, favorite: favorite);
+        waiting.removeAll(ids);
+      }
+    } finally {
+      if (waiting.isNotEmpty) overrides.clear([...waiting]);
+      if (waiting.length < items.length) {
         // The Favorites album and its count change; reload only those.
         _ref
           ..invalidate(mediaCountProvider)
@@ -195,14 +219,9 @@ final class MediaActions {
               _ref.read(viewSelectionProvider(MediaSelection.favorites)),
             ),
           );
-      } else {
-        overrides.clear(ids);
       }
-      return done;
-    } on Object {
-      overrides.clear(ids);
-      rethrow;
     }
+    return waiting.isEmpty;
   }
 
   /// Deletes [items] from the device for good and forgets them in the
@@ -220,7 +239,7 @@ final class MediaActions {
     for (final chunk in _chunks(items)) {
       var done = false;
       try {
-        done = await bridge.deletePermanently(chunk);
+        done = await _oneByOne(() => bridge.deletePermanently(chunk));
       } on PlatformException {
         // The system call failed: same as a declined prompt.
       }
@@ -340,6 +359,7 @@ Future<void> shareWithOptions(
   final removeLocation = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (context) => _ShareSheet(
       items: items,
       removeLocationByDefault: ref
@@ -383,7 +403,8 @@ class _ShareSheetState extends State<_ShareSheet> {
     final theme = Theme.of(context);
     final hasVideos = widget.items.any((i) => i.isVideo);
     return SafeArea(
-      child: Padding(
+      // Scrolls when it does not fit (landscape, large text).
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

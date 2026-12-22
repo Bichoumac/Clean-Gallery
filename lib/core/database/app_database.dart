@@ -55,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Current schema version. Bump it for every schema change.
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// Migration steps, applied in order from the installed version.
   @override
@@ -122,6 +122,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(manualGroups);
         await m.createTable(manualGroupItems);
         await m.createIndex(manualGroupItemsAsset);
+      }
+      if (from < 9) {
+        // Identical copies and bursts the user ungrouped (1.2.1).
+        await m.addColumn(ignoredPairs, ignoredPairs.certain);
       }
       if (from == 3) {
         // Analysis version 3 only adds the contrast, and the contrast only

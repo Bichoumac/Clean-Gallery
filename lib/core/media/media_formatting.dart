@@ -106,3 +106,21 @@ DateFormat _format(
 /// French month and day names are lowercase; titles start with a capital.
 String _capitalize(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
+/// [degrees] with one decimal, in the language of the app: 1.5° or 1,5°.
+String formatAngle(BuildContext context, double degrees) =>
+    '${_oneDecimal(context).format(degrees)}°';
+
+/// [count] in at most four characters: 999, 1.2k (1,2k in French), 12k.
+String formatCompactCount(BuildContext context, int count) => switch (count) {
+  < 1000 => '$count',
+  // Rounded down: 9,999 is 9.9k, not 10.0k.
+  < 10000 => '${_oneDecimal(context).format(count ~/ 100 / 10)}k',
+  _ => '${count ~/ 1000}k',
+};
+
+NumberFormat _oneDecimal(BuildContext context) =>
+    NumberFormat.decimalPatternDigits(
+      locale: Localizations.localeOf(context).toString(),
+      decimalDigits: 1,
+    );

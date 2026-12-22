@@ -49,6 +49,20 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     _selectionMode.set(active: false);
   }
 
+  /// Forgets the selected items that left the trash (restored or deleted in
+  /// the viewer, purged, part of a batch): with none left, the selection
+  /// would stay on with nothing to act on.
+  void _dropGone(AsyncValue<List<TrashedItem>> contents) {
+    final items = contents.value;
+    if (_selected.isEmpty || items == null || contents.isLoading) return;
+    _selected.retainAll({for (final entry in items) entry.item.id});
+    if (_selected.isEmpty) {
+      // After the frame: providers cannot change while the tree builds.
+      final mode = _selectionMode;
+      unawaited(Future.microtask(() => mode.set(active: false)));
+    }
+  }
+
   @override
   void dispose() {
     // Leaving the page must give the navigation bar back; after the frame,
@@ -74,11 +88,15 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final back = await ref.read(mediaActionsProvider).restoreEntries(items);
-    _clearSelection();
+    if (mounted && back > 0) _clearSelection();
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          back == 0 ? l10n.trashRestoreDeclined : l10n.restoredSnack(back),
+          back == 0
+              ? l10n.trashRestoreDeclined
+              : back < items.length
+              ? l10n.restoredPartialSnack(back, items.length)
+              : l10n.restoredSnack(back),
         ),
       ),
     );
@@ -104,12 +122,12 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         ],
       ),
     );
-    if (!(confirmed ?? false)) return;
+    if (!(confirmed ?? false) || !mounted) return;
     final gone = await ref.read(mediaActionsProvider).deleteItems([
       for (final entry in items) entry.item,
     ]);
     if (gone == items.length) {
-      _clearSelection();
+      if (mounted) _clearSelection();
     } else {
       // Some chunks may have gone: say how many.
       messenger.showSnackBar(
@@ -128,8 +146,8 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final items =
-        ref.watch(trashContentsProvider).value ?? const <TrashedItem>[];
+    final contents = ref.watch(trashContentsProvider);
+    final items = contents.value ?? const <TrashedItem>[];
     final appItems = [
       for (final entry in items)
         if (!entry.inSystemTrash) entry,
@@ -144,6 +162,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         .watch(appSettingsControllerProvider)
         .trashRetentionDays;
     final now = DateTime.now();
+    _dropGone(contents);
     final selected = [
       for (final entry in items)
         if (_selected.contains(entry.item.id)) entry,
@@ -193,17 +212,19 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    l10n.trashInfo(retention),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              // The retention is the app's: it says nothing of Android's trash.
+              if (appItems.isNotEmpty || !systemChosen)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      l10n.trashInfo(retention),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (systemItems.isNotEmpty || systemChosen)
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -231,7 +252,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                 ),
               if (items.isEmpty)
                 SliverToBoxAdapter(
-                  child: _EmptyTrash(l10n: l10n, days: retention),
+                  child: _EmptyTrash(
+                    l10n: l10n,
+                    days: systemChosen ? null : retention,
+                  ),
                 )
               else
                 SliverGrid.builder(
@@ -387,9 +411,14 @@ class _EmptyTrash extends StatelessWidget {
   final AppLocalizations l10n;
 
   /// How long items stay in the trash, from the settings.
-  final int days;
+  final int? days;
 
   @override
-  Widget build(BuildContext context) =>
-      EmptyState(title: l10n.trashEmptyTitle, body: l10n.trashEmptyBody(days));
+  Widget build(BuildContext context) => EmptyState(
+    title: l10n.trashEmptyTitle,
+    body: switch (days) {
+      final days? => l10n.trashEmptyBody(days),
+      null => null,
+    },
+  );
 }

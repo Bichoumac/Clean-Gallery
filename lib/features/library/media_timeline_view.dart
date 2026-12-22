@@ -291,8 +291,13 @@ class _TimelineState extends ConsumerState<_Timeline> {
     // Items trashed or reloaded: forget selected ids that are gone.
     if (_picked.value.isNotEmpty && oldWidget.items != widget.items) {
       final present = {for (final item in widget.items) item.id};
-      _picked.value = _picked.value.intersection(present);
-      _syncSelectionMode();
+      final left = _picked.value.intersection(present);
+      if (left.length == _picked.value.length) return;
+      // After the frame: neither the notifier nor the provider can rebuild
+      // widgets while the tree builds.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _setPicked(_picked.value.intersection(left));
+      });
     }
   }
 
@@ -696,7 +701,15 @@ class _TimelineState extends ConsumerState<_Timeline> {
               },
             ),
             SliverToBoxAdapter(
-              child: SizedBox(height: CompactNavBar.contentInset(context)),
+              child: ValueListenableBuilder<Set<String>>(
+                valueListenable: _picked,
+                // The last row scrolls clear of the group buttons too.
+                builder: (context, picked, _) => SizedBox(
+                  height:
+                      CompactNavBar.contentInset(context) +
+                      (picked.isEmpty ? 0 : 56),
+                ),
+              ),
             ),
           ],
         ),
@@ -723,6 +736,10 @@ class _TimelineState extends ConsumerState<_Timeline> {
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: SelectionBar(
+                    above: SelectionGroupButtons(
+                      items: picked,
+                      onDone: _clearSelection,
+                    ),
                     count: picked.length,
                     onClose: _clearSelection,
                     // Share, favorite and trash as buttons; the rest in
@@ -1256,12 +1273,8 @@ class _AccessPrompt extends ConsumerWidget {
       body: l10n.libraryAccessBody,
       action: FilledButton(
         onPressed: () async {
-          final permissions = ref.read(permissionServiceProvider);
-          final access = await permissions.requestMediaAccess();
-          if (access == MediaAccess.denied) {
-            await permissions.openAppSettings();
-          }
-          onGranted();
+          await ref.read(permissionServiceProvider).requestMediaAccess();
+          if (context.mounted) onGranted();
         },
         child: Text(l10n.libraryAccessButton),
       ),

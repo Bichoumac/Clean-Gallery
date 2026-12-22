@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:clean_gallery/analysis/photo_analysis.dart';
 import 'package:clean_gallery/analysis/similarity.dart';
+import 'package:clean_gallery/core/database/duplicate_repository.dart';
 import 'package:clean_gallery/core/media/media_index.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/settings/settings_controller.dart';
@@ -134,13 +135,33 @@ class DuplicateScan extends _$DuplicateScan {
     return const DuplicateScanState();
   }
 
-  /// Marks the items of [group] "Not duplicates": they are never grouped as
-  /// similar photos again. The group goes away at once; the regrouping
-  /// runs in the background, after any scan in progress.
-  Future<void> ignore(DuplicateGroup group) async {
-    final repository = ref.read(duplicateRepositoryProvider);
-    await repository.ignorePairs([for (final item in group.items) item.id]);
-    await repository.deleteGroup(group.id);
+  /// Marks the items of [group] "Not duplicates": they are never grouped
+  /// together again. The group goes away at once; the regrouping runs in the
+  /// background, after any scan in progress. Returns what [undoSeparate]
+  /// needs, or `null` when the group is gone already.
+  Future<SeparatedGroups?> ignore(DuplicateGroup group) =>
+      separate([for (final item in group.items) item.id], groupId: group.id);
+
+  /// Takes the items with [ids] out of their automatic groups, or out of
+  /// group [groupId] only, for good (`DuplicateRepository.separate`).
+  Future<SeparatedGroups?> separate(
+    Iterable<String> ids, {
+    int? groupId,
+  }) async {
+    final undo = await ref
+        .read(duplicateRepositoryProvider)
+        .separate(ids, groupId: groupId);
+    if (undo != null) _groupsChanged();
+    return undo;
+  }
+
+  /// Brings back the groups [undo] was given for.
+  Future<void> undoSeparate(SeparatedGroups undo) async {
+    await ref.read(duplicateRepositoryProvider).restoreSeparated(undo);
+    _groupsChanged();
+  }
+
+  void _groupsChanged() {
     if (!ref.mounted) return;
     state = state.copyWith(revision: state.revision + 1);
     unawaited(run());

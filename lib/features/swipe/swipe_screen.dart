@@ -122,9 +122,11 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen> {
                     child: switch (session) {
                       AsyncData(value: final state) when state.total == 0 =>
                         Center(
-                          child: EmptyState(
-                            title: l10n.swipeEmpty,
-                            padding: const EdgeInsets.all(32),
+                          child: SingleChildScrollView(
+                            child: EmptyState(
+                              title: l10n.swipeEmpty,
+                              padding: const EdgeInsets.all(32),
+                            ),
                           ),
                         ),
                       AsyncData(value: final state) => Stack(

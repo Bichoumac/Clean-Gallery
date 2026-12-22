@@ -56,8 +56,12 @@ class SelectionBar extends StatelessWidget {
     required this.count,
     required this.actions,
     required this.onClose,
+    this.above,
     super.key,
   });
+
+  /// Shown above the bar, e.g. labelled buttons.
+  final Widget? above;
 
   /// Number of selected items.
   final int count;
@@ -90,52 +94,59 @@ class SelectionBar extends StatelessWidget {
           12,
           CompactNavBar.bottomMargin,
         ),
-        child: GlassPill(
-          height: height,
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: l10n.selectionClose,
-                onPressed: onClose,
-                icon: const Icon(Icons.close_rounded),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (above case final above?)
+              Padding(padding: const EdgeInsets.only(bottom: 4), child: above),
+            GlassPill(
+              height: height,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: l10n.selectionClose,
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                  Expanded(
+                    child: Text(
+                      l10n.selectionCount(count),
+                      style: theme.textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  for (final action in buttons)
+                    IconButton(
+                      tooltip: action.label,
+                      onPressed: count == 0 ? null : action.onPressed,
+                      icon: Icon(action.icon),
+                    ),
+                  if (menu.isNotEmpty)
+                    PopupMenuButton<SelectionAction>(
+                      tooltip: l10n.selectionMore,
+                      enabled: count > 0,
+                      icon: const Icon(Icons.more_vert_rounded),
+                      onSelected: (action) => action.onPressed(),
+                      itemBuilder: (context) => [
+                        for (final action in menu)
+                          PopupMenuItem(
+                            value: action,
+                            child: Row(
+                              children: [
+                                Icon(action.icon),
+                                const SizedBox(width: 12),
+                                Expanded(child: Text(action.label)),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  const SizedBox(width: 4),
+                ],
               ),
-              Expanded(
-                child: Text(
-                  l10n.selectionCount(count),
-                  style: theme.textTheme.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              for (final action in buttons)
-                IconButton(
-                  tooltip: action.label,
-                  onPressed: count == 0 ? null : action.onPressed,
-                  icon: Icon(action.icon),
-                ),
-              if (menu.isNotEmpty)
-                PopupMenuButton<SelectionAction>(
-                  tooltip: l10n.selectionMore,
-                  enabled: count > 0,
-                  icon: const Icon(Icons.more_vert_rounded),
-                  onSelected: (action) => action.onPressed(),
-                  itemBuilder: (context) => [
-                    for (final action in menu)
-                      PopupMenuItem(
-                        value: action,
-                        child: Row(
-                          children: [
-                            Icon(action.icon),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text(action.label)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              const SizedBox(width: 4),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

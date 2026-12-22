@@ -25,6 +25,12 @@ class SlideshowMusic(private val activity: Activity) {
     /** The track playing, or `null`. */
     private var player: MediaPlayer? = null
 
+    /** Reply of [play], until the track is ready or given up. */
+    private var starting: MethodChannel.Result? = null
+
+    /** Whether the slideshow is paused: a track ready meanwhile waits. */
+    private var paused = false
+
     /** Reply of the file picker in progress, if any. */
     private var pending: MethodChannel.Result? = null
 
@@ -56,31 +62,38 @@ class SlideshowMusic(private val activity: Activity) {
             created.isLooping = true
             created.setVolume(volume.toFloat(), volume.toFloat())
             created.setOnPreparedListener {
-                if (player === it) it.start()
-                result.success(player === it)
+                if (player === it) {
+                    if (!paused) it.start()
+                    replyToPlay(true)
+                }
             }
             created.setOnErrorListener { it, _, _ ->
                 if (player === it) stop()
                 true
             }
             player = created
+            starting = result
             created.prepareAsync()
         } catch (e: Exception) {
             // Missing file, revoked access or unreadable track.
             created.release()
             if (player === created) player = null
+            starting = null
             result.success(false)
         }
     }
 
     /** Pauses the track; [resume] continues it. */
     fun pause() {
-        player?.takeIf { it.isPlaying }?.pause()
+        paused = true
+        player?.takeIf { starting == null && it.isPlaying }?.pause()
     }
 
     /** Continues a paused track. */
     fun resume() {
-        player?.start()
+        paused = false
+        // Not ready yet: it starts by itself once it is.
+        if (starting == null) player?.start()
     }
 
     /** Sets the volume, from 0 to 1, for fading out. */
@@ -92,6 +105,14 @@ class SlideshowMusic(private val activity: Activity) {
     fun stop() {
         player?.release()
         player = null
+        paused = false
+        replyToPlay(false)
+    }
+
+    /** Answers the [play] call in progress, if any. */
+    private fun replyToPlay(playing: Boolean) {
+        starting?.success(playing)
+        starting = null
     }
 
     /**

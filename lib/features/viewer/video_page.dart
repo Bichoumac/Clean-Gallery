@@ -59,10 +59,11 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   }
 
   Future<void> _open() async {
+    VideoPlayerController? opening;
     try {
       final uri = await ref.read(mediaSourceProvider).videoUri(widget.item);
       if (uri == null) throw StateError('No URI for ${widget.item.id}');
-      final controller = VideoPlayerController.contentUri(uri);
+      final controller = opening = VideoPlayerController.contentUri(uri);
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
@@ -71,6 +72,8 @@ class _VideoPageState extends ConsumerState<VideoPage> {
       setState(() => _controller = controller);
       if (widget.isCurrent) await controller.play();
     } on Object {
+      // A player that failed to open still holds a decoder.
+      if (_controller == null) unawaited(opening?.dispose());
       if (mounted) setState(() => _failed = true);
     }
   }

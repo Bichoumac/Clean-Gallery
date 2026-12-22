@@ -202,6 +202,11 @@ class IgnoredPairs extends Table {
   IntColumn get assetB =>
       integer().references(Assets, #id, onDelete: KeyAction.cascade)();
 
+  /// Whether the pair is also kept apart in identical copies and bursts:
+  /// the user ungrouped such a group. *Not duplicates* on a similar group
+  /// only sets it to `false`, so copies inside that group stay grouped.
+  BoolColumn get certain => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => {assetA, assetB};
 }

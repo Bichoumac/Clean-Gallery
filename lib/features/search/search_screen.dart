@@ -100,9 +100,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => Consumer(
         builder: (context, ref, _) => SafeArea(
-          child: Padding(
+          // Scrolls when it does not fit (landscape, large text).
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,

@@ -69,7 +69,11 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler(::handle)
         reminderChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REMINDER_CHANNEL)
-        launchPayload = intent?.getStringExtra(Reminders.EXTRA_PAYLOAD)
+        // Opened again from the recent apps, the activity gets the intent of
+        // the notification once more: it was handled already.
+        launchPayload = intent
+            ?.takeIf { it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
+            ?.getStringExtra(Reminders.EXTRA_PAYLOAD)
     }
 
     /** A notification tapped while the app runs: tells Dart at once. */
@@ -329,6 +333,8 @@ class MainActivity : FlutterActivity() {
                 mainHandler.post { result.success(value) }
             } catch (e: SecurityException) {
                 mainHandler.post { result.error("permission", e.message, null) }
+            } catch (e: OutOfMemoryError) {
+                mainHandler.post { result.error("failed", e.message, null) }
             } catch (e: Exception) {
                 // Always reply: a call left unanswered blocks the Dart side.
                 mainHandler.post { result.error("failed", e.message, null) }

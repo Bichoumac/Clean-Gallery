@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clean_gallery/analysis/geo_clusters.dart';
 import 'package:clean_gallery/core/media/duplicates.dart';
 import 'package:clean_gallery/core/media/location_scan.dart';
+import 'package:clean_gallery/core/media/media_formatting.dart';
 import 'package:clean_gallery/core/media/retrying_image.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/router/app_router.dart';
@@ -79,6 +80,7 @@ class MapScreen extends ConsumerWidget {
                   final granted = await ref
                       .read(permissionServiceProvider)
                       .requestLocationAccess();
+                  if (!context.mounted) return;
                   ref.invalidate(locationAccessProvider);
                   if (granted) {
                     unawaited(ref.read(locationScanProvider.notifier).run());
@@ -354,7 +356,7 @@ class _ClusterMarker extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Text(
-                    _compactCount(cluster.count),
+                    formatCompactCount(context, cluster.count),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: colors.onPrimaryContainer,
@@ -370,13 +372,6 @@ class _ClusterMarker extends ConsumerWidget {
     );
   }
 }
-
-/// [count] in at most four characters: 999, 1.2k, 12k.
-String _compactCount(int count) => switch (count) {
-  < 1000 => '$count',
-  < 10000 => '${(count / 1000).toStringAsFixed(1)}k',
-  _ => '${count ~/ 1000}k',
-};
 
 /// Back button and title over the map.
 class _TopBar extends StatelessWidget {
@@ -401,17 +396,19 @@ class _TopBar extends StatelessWidget {
               child: const BackButton(),
             ),
             const SizedBox(width: 8),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 10,
+            Flexible(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                child: Text(title, style: theme.textTheme.titleMedium),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
               ),
             ),
           ],
