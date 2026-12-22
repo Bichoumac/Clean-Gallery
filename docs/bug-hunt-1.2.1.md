@@ -72,6 +72,7 @@ Last updated: 2026-12-22 — Release 1.2.1
 | Filters by date could be a day off around the change to summer or winter time. | A day was taken as 24 hours. | Calendar days. | test, in the Paris time zone |
 | Text overflowed in Duplicates (empty, on its side), the map's title, the share, save, dates and slideshow sheets, and the empty sort mode. | Fixed columns. | They scroll or wrap. | test |
 | The *Best* pill touched the round button; the check mark was hard to see on a dimmed photo. | No room kept; a dark color. | Room kept; the bright accent. | emulator |
+| **The chosen filter was white on yellow** in the light theme (Duplicates, sort, search, rituals, editor), nearly unreadable. | Flutter's own color for a chosen chip. | Dark text, as on the buttons. | test |
 | In French, angles and counts read 1.5° and 1.2k; 9,999 photos on the map read 10.0k. | Numbers written by hand. | 1,5° and 1,2k; 9.9k. | test |
 | In Duplicates, Back left the screen while merging or splitting. | Not handled. | It leaves that mode first. | test (merging) |
 

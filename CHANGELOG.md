@@ -30,6 +30,7 @@ A bug hunt through the whole app, a new bottom bar in the viewer, and grouping m
 - **Very large libraries**: lists and favorites with thousands of items.
 - **Selections and the Trash** kept items deleted elsewhere; a partial restore was announced as complete.
 - **Dates** a day off around the change to summer or winter time.
+- **The chosen filter** was white on yellow in the light theme; it is dark now.
 - **Small screens, landscape and large text**: overflows in Duplicates, the map, sort mode and several sheets. Numbers follow the language (1,5° in French).
 
 ## [1.2.0] — 2026-12-14
