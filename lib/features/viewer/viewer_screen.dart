@@ -79,7 +79,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// with them, stopping and starting again. Reset when the screen turns.
   EdgeInsets _barsPadding = EdgeInsets.zero;
   Orientation? _barsOrientation;
-  bool _zoomed = false;
+
+  /// Id of the photo zoomed in, or `null`: tied to the photo, since a zoomed
+  /// photo can leave the list (a trash) without a change of page.
+  String? _zoomedId;
+  bool get _zoomed => _zoomedId != null;
   bool _precachedInitial = false;
   bool _closing = false;
 
@@ -131,10 +135,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   /// undoes it.
   final _tokens = <String, TrashToken>{};
 
-  /// Id of the item shown, kept for a viewer opened from the Trash: when an
-  /// earlier item leaves the trash (purge, sync), the viewer goes back to
-  /// this item instead of keeping its position.
+  /// Id of the item shown: when items before it leave or arrive (a purge, a
+  /// sync that finds a new photo), the viewer stays on it instead of keeping
+  /// its position.
   String? _shownId;
+
+  /// Id of the item that left the list while it was shown (a trash). Back at
+  /// the same position (an Undo), it is shown again.
+  String? _goneId;
 
   @override
   void initState() {
@@ -300,17 +308,42 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     });
   }
 
-  /// Takes [item] out of the manual [group]; the strip drops it at once.
+  /// Takes [item] out of [group]; the strip drops it at once.
   Future<void> _removeFromGroup(DuplicateGroup group, MediaItem item) async {
     final rest = [
       for (final member in group.items)
         if (member.id != item.id) member,
     ];
-    _manualId = group.id;
+    if (group.isManual) _manualId = group.id;
     setState(
       () => _group = rest.length < 2 ? null : group.copyWith(items: rest),
     );
-    await removeFromGroup(context, ref, group, item);
+    if (group.isManual) {
+      await removeFromGroup(context, ref, group, item);
+    } else {
+      await ungroupItems(context, ref, [item], onUndone: _lookUpAgain);
+    }
+  }
+
+  /// Undoes the whole [group]; the strip goes at once.
+  Future<void> _ungroup(DuplicateGroup group) async {
+    // A swipe out of the strip meanwhile must not be answered with it.
+    _lookupGen++;
+    _manualId = null;
+    setState(() => _group = null);
+    await ungroupItems(context, ref, group.items, onUndone: _lookUpAgain);
+  }
+
+  /// Looks the shown photo's group up again, once the groups are up to date,
+  /// keeping the marks of this visit.
+  void _lookUpAgain() {
+    if (!mounted) return;
+    setState(() {
+      _group = null;
+      _groupFor = null;
+      _keepMarks = true;
+      _lookupGen++;
+    });
   }
 
   /// Reads the manual group of the strip again after a change of the manual
@@ -371,7 +404,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
     });
   }
 
+  /// Ids being restored: a second tap on Undo while Android asks would ask
+  /// twice.
+  final _restoring = <String>{};
+
   Future<void> _restore(MediaItem item) async {
+    if (!_restoring.add(item.id)) return;
+    try {
+      await _restoreOnce(item);
+    } finally {
+      _restoring.remove(item.id);
+    }
+  }
+
+  Future<void> _restoreOnce(MediaItem item) async {
     final actions = ref.read(mediaActionsProvider);
     final token =
         _tokens[item.id] ??
@@ -439,8 +485,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       // The list may be out of date: read both trashes again.
       entries = [
         ...await ref.read(systemTrashItemsProvider.future),
-        ...await ref.read(trashItemsProvider.future),
+        if (mounted) ...await ref.read(trashItemsProvider.future),
       ];
+      if (!mounted) return;
       entry = entries.where((e) => e.item.id == item.id).firstOrNull;
     }
     final back = entry == null
@@ -479,7 +526,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         ],
       ),
     );
-    if (!(confirmed ?? false)) return;
+    if (!(confirmed ?? false) || !mounted) return;
     var done = false;
     try {
       done = await ref.read(mediaActionsProvider).deleteForever([item]);
@@ -559,20 +606,27 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
         entry.item.id: entry,
     };
     var index = items.isEmpty ? 0 : _index.clamp(0, items.length - 1);
-    if (fromTrash && items.isNotEmpty) {
-      // The trash list follows the item, not the position: an item that
-      // left before it moved it up. If the item itself left (Restore,
-      // Delete for good), the same position now shows the next one.
+    if (items.isNotEmpty) {
+      // The viewer follows the item, not the position: items that left or
+      // arrived before it moved it. If the item itself left, the same
+      // position now shows the next one.
       final at = _shownId == null
-          ? -1
+          ? index
           : items.indexWhere((it) => it.id == _shownId);
-      if (at >= 0 && at != index) {
+      if (at < 0) {
+        _goneId = _shownId;
+      } else if (at != index && items[index].id == _goneId) {
+        _goneId = null;
+      } else if (at != index &&
+          // A move to another item is about to be made, below.
+          !items.any((it) => it.id == _pendingTarget)) {
         index = at;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _pages.hasClients) _pages.jumpToPage(at);
         });
       }
       _shownId = items[index].id;
+      if (_zoomedId != _shownId) _zoomedId = null;
     }
     // The last item left the list: the page view moved to the new last one.
     if (items.isNotEmpty) _index = index;
@@ -720,6 +774,25 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       _afterOpening(() => unawaited(_precacheNeighbors(items, index)));
     }
 
+    Widget actionBar() => IgnorePointer(
+      ignoring: !_controlsVisible,
+      child: AnimatedOpacity(
+        opacity: _controlsVisible ? 1 : 0,
+        duration: AppMotion.of(context, AppMotion.standard),
+        child: _ActionBar(
+          item: items[index],
+          onEdit: () => _edit(items[index]),
+          trash: fromTrash ? trashEntries[items[index].id] : null,
+          onRestore: fromTrash
+              ? () => unawaited(_restoreFromTrash(items[index]))
+              : null,
+          onDeleteForever: fromTrash
+              ? () => unawaited(_deleteFromTrash(items[index]))
+              : null,
+        ),
+      ),
+    );
+
     return Theme(
       data: _viewerTheme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -754,92 +827,80 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                       child: AnimatedOpacity(
                         opacity: _controlsVisible || thumbsStay ? 1 : 0,
                         duration: AppMotion.of(context, AppMotion.standard),
-                        // The gradient is a layer of its own, so that it stops
-                        // taking taps in clean mode: a tap or a swipe where
-                        // the bar was reaches the photo.
+                        // One gradient for the whole block, a layer of its own:
+                        // it fades with the controls and takes no taps in clean
+                        // mode, where a tap or a swipe reaches the photo.
                         child: Stack(
                           fit: StackFit.passthrough,
                           children: [
                             Positioned.fill(
                               child: IgnorePointer(
                                 ignoring: !_controlsVisible,
-                                child: const DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.bottomCenter,
-                                      end: Alignment.topCenter,
-                                      colors: [
-                                        Colors.black54,
-                                        Colors.transparent,
-                                      ],
+                                child: AnimatedOpacity(
+                                  opacity: _controlsVisible ? 1 : 0,
+                                  duration: AppMotion.of(
+                                    context,
+                                    AppMotion.standard,
+                                  ),
+                                  child: DecoratedBox(
+                                    key: viewerGradientKey,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        // With the strip, dark enough up to
+                                        // its title for white text on a
+                                        // bright photo.
+                                        colors: stripShown
+                                            ? const [
+                                                Colors.black87,
+                                                Color(0x99000000),
+                                                Colors.transparent,
+                                              ]
+                                            : const [
+                                                Colors.black54,
+                                                Colors.transparent,
+                                              ],
+                                        stops: stripShown
+                                            ? const [0, 0.8, 1]
+                                            : null,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // Not over a video's playback controls.
-                                if (group != null &&
-                                    shown != null &&
-                                    stripShown)
-                                  GroupStrip(
-                                    controlsVisible: _controlsVisible,
-                                    short: short,
-                                    group: group,
-                                    current: inGroup ? shown.id : '',
-                                    kept: _activeKept,
-                                    trashed: _activeTrashed,
-                                    onOpen: (item) => _open(item, items),
-                                    onRestore: (item) =>
-                                        unawaited(_restore(item)),
-                                    onKeep: inGroup
-                                        ? () => _keep(shown, items)
-                                        : null,
-                                    onTrash: inGroup
-                                        ? () => unawaited(_trash(shown))
-                                        : null,
-                                    onRemove: inGroup && group.isManual
-                                        ? () => unawaited(
-                                            _removeFromGroup(group, shown),
-                                          )
-                                        : null,
-                                    onUndo: !_ownMarks || _trashLog.isEmpty
-                                        ? null
-                                        : () => unawaited(
-                                            _restore(_trashLog.last),
-                                          ),
-                                  ),
-                                IgnorePointer(
-                                  ignoring: !_controlsVisible,
-                                  child: AnimatedOpacity(
-                                    opacity: _controlsVisible ? 1 : 0,
-                                    duration: AppMotion.of(
-                                      context,
-                                      AppMotion.standard,
-                                    ),
-                                    child: _ActionBar(
-                                      item: items[index],
-                                      onEdit: () => _edit(items[index]),
-                                      trash: fromTrash
-                                          ? trashEntries[items[index].id]
-                                          : null,
-                                      onRestore: fromTrash
-                                          ? () => unawaited(
-                                              _restoreFromTrash(items[index]),
-                                            )
-                                          : null,
-                                      onDeleteForever: fromTrash
-                                          ? () => unawaited(
-                                              _deleteFromTrash(items[index]),
-                                            )
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                            // Not over a video's playback controls.
+                            if (group != null && shown != null && stripShown)
+                              GroupStrip(
+                                controlsVisible: _controlsVisible,
+                                short: short,
+                                group: group,
+                                current: inGroup ? shown.id : '',
+                                kept: _activeKept,
+                                trashed: _activeTrashed,
+                                onOpen: (item) => _open(item, items),
+                                onRestore: (item) => unawaited(_restore(item)),
+                                onKeep: inGroup
+                                    ? () => _keep(shown, items)
+                                    : null,
+                                onTrash: inGroup
+                                    ? () => unawaited(_trash(shown))
+                                    : null,
+                                onRemove: inGroup
+                                    ? () => unawaited(
+                                        _removeFromGroup(group, shown),
+                                      )
+                                    : null,
+                                onUngroup: () => unawaited(_ungroup(group)),
+                                onUndo: !_ownMarks || _trashLog.isEmpty
+                                    ? null
+                                    : () => unawaited(_restore(_trashLog.last)),
+                                footerHeight: _actionBarHeight,
+                                footer: actionBar(),
+                              )
+                            else
+                              actionBar(),
                           ],
                         ),
                       ),
@@ -879,8 +940,17 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                           onPageChanged: (i) {
                             setState(() {
                               _index = i;
-                              if (fromTrash) _shownId = items[i].id;
-                              _zoomed = false;
+                              _shownId = items[i].id;
+                              _goneId = null;
+                              // A rotation forced on a video ends with it.
+                              if (!items[i].isVideo) {
+                                unawaited(
+                                  SystemChrome.setPreferredOrientations(
+                                    const [],
+                                  ),
+                                );
+                              }
+                              _zoomedId = null;
                               // A move to a photo of the strip that never
                               // came is forgotten by the swipe.
                               _pendingTarget = null;
@@ -922,8 +992,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                                     key: ValueKey(item.id),
                                     item: item,
                                     onTap: _toggleControls,
-                                    onZoomChanged: (zoomed) =>
-                                        setState(() => _zoomed = zoomed),
+                                    onZoomChanged: (zoomed) => setState(
+                                      () => _zoomedId = zoomed ? item.id : null,
+                                    ),
                                   );
                           },
                         ),
@@ -1110,6 +1181,10 @@ const _actionBarHeight = 64.0;
 /// Key of the row of actions, for tests to find the action bar.
 @visibleForTesting
 const viewerActionBarKey = Key('viewer-action-bar');
+
+/// Key of the gradient behind the bottom block, for tests.
+@visibleForTesting
+const viewerGradientKey = Key('viewer-gradient');
 
 /// The actions on the item shown, at the bottom of the screen within reach
 /// of the thumb: share, favorite, edit (photos), add to album, details,

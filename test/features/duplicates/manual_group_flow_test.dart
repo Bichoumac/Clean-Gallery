@@ -910,7 +910,8 @@ void main() {
     // Photo 4 (the second group), then photo 3 again (in no group now).
     await tester.fling(find.byType(PageView), const Offset(-600, 0), 2000);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(PageView), const Offset(400, 0));
+    // Above the snackbar.
+    await tester.dragFrom(const Offset(40, 200), const Offset(300, 0));
     await tester.pumpAndSettle();
     expect(strip(tester), isNull, reason: 'photo 3 is in no group');
     gated.gate!.complete();

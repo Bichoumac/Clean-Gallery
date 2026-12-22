@@ -169,11 +169,15 @@ void main() {
               .delete(ids.first!),
     );
     await tester.pumpAndSettle();
+    // One group is left: nothing to merge, so the mode ends by itself.
     expect(find.text('Merge 2 groups'), findsNothing);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Merge 1 group'),
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Ungroup'))
+          .onPressed,
+      isNotNull,
     );
-    expect(button.onPressed, isNull);
   });
 
   testApp('the period chip is hidden on the Manual chip', (tester) async {

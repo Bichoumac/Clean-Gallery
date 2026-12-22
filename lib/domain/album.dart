@@ -95,6 +95,12 @@ abstract class DateFilter with _$DateFilter {
       (end == null || date.isBefore(end!));
 }
 
+/// The calendar day [days] before [day], at midnight. Not `subtract`: a day
+/// has 23 or 25 hours when the clocks change, so the result would be a day
+/// off.
+DateTime dayBefore(DateTime day, [int days = 1]) =>
+    DateTime(day.year, day.month, day.day - days);
+
 /// A set of media to display: a filter, optionally limited to one folder,
 /// with a sort order and an optional date range.
 ///

@@ -24,14 +24,8 @@ enum DatePreset {
 DateFilter datePresetRange(DatePreset preset, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   return switch (preset) {
-    DatePreset.last7Days => DateFilter.days(
-      today.subtract(const Duration(days: 6)),
-      today,
-    ),
-    DatePreset.last30Days => DateFilter.days(
-      today.subtract(const Duration(days: 29)),
-      today,
-    ),
+    DatePreset.last7Days => DateFilter.days(dayBefore(today, 6), today),
+    DatePreset.last30Days => DateFilter.days(dayBefore(today, 29), today),
     DatePreset.thisYear => DateFilter(start: DateTime(now.year)),
     DatePreset.lastYear => DateFilter(
       start: DateTime(now.year - 1),
@@ -68,7 +62,7 @@ String _rangeLabel(BuildContext context, DateFilter dates) {
   final start = dates.start;
   final end = dates.end;
   // `end` is exclusive: show the last included day.
-  final last = end?.subtract(const Duration(days: 1));
+  final last = end == null ? null : dayBefore(end);
   if (start != null && last != null) {
     return '${format.format(start)} – ${format.format(last)}';
   }
@@ -262,10 +256,7 @@ class DateRangeChips extends StatelessWidget {
       firstDate: DateTime(1990),
       lastDate: now,
       initialDateRange: current?.start != null && current?.end != null
-          ? DateTimeRange(
-              start: current!.start!,
-              end: current.end!.subtract(const Duration(days: 1)),
-            )
+          ? DateTimeRange(start: current!.start!, end: dayBefore(current.end!))
           : null,
     );
     if (picked != null) onChanged(DateFilter.days(picked.start, picked.end));

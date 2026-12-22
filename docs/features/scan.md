@@ -2,7 +2,7 @@
 
 Turning a photo of a document into a flat, readable page, saved as a new photo.
 
-Last updated: 2026-11-04 — Visual refresh
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -25,6 +25,7 @@ Asked by the product owner on 2026-10-29, from an existing photo (not the camera
 
 - A sheet on a light table, a folded sheet, or a page filling the whole photo is not found: the user places the corners.
 - Corners in a crossed order give a twisted page; the user fixes them (no reordering is done).
+- **Crossed corners**: a message asks to place them around the page again; an unreadable photo says so (1.2.1).
 
 ## Tests
 

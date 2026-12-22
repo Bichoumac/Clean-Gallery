@@ -9,6 +9,7 @@ import 'package:clean_gallery/features/viewer/viewer_screen.dart';
 import 'package:clean_gallery/features/viewer/zoomable_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -56,7 +57,7 @@ void main() {
     await pumpTestApp(tester, media: source());
     await openPhoto(tester, 0);
     expect(find.byType(GroupStrip), findsOneWidget);
-    expect(find.text('2 duplicates · tap to compare'), findsOneWidget);
+    expect(find.text('2 duplicates'), findsOneWidget);
     expect(find.bySemanticsLabel('Best'), findsOneWidget);
   });
 
@@ -89,9 +90,7 @@ void main() {
     await openPhoto(tester, 0);
     expect(find.byType(GroupStrip), findsOneWidget);
     expect(thumbsRow, findsNothing);
-    // Nothing can be tapped to compare here: the short title says so.
     expect(find.text('2 duplicates'), findsOneWidget);
-    expect(find.text('2 duplicates · tap to compare'), findsNothing);
     expect(find.text('Trash').hitTestable(), findsOneWidget);
     expect(find.text('Keep').hitTestable(), findsOneWidget);
     // From well above the strip, so a change of its height does not matter.
@@ -163,7 +162,7 @@ void main() {
     // Photo 3 is now shown: its strip is there, with no swipe.
     expect(shownName(tester), 'IMG_3.jpg');
     expect(find.byType(GroupStrip), findsOneWidget);
-    expect(find.text('2 duplicates · tap to compare'), findsOneWidget);
+    expect(find.text('2 duplicates'), findsOneWidget);
   });
 
   testApp('after a trash from the action bar the strip of a group of three '
@@ -200,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(shownName(tester), 'IMG_2.jpg');
     expect(find.byType(GroupStrip), findsOneWidget);
-    expect(find.text('3 duplicates · tap to compare'), findsOneWidget);
+    expect(find.text('3 duplicates'), findsOneWidget);
   });
 
   testApp('after a trash from the action bar no strip shows on a photo '
@@ -464,7 +463,15 @@ void main() {
   ) async {
     await pumpTestApp(tester, media: media);
     await openPhoto(tester, 0);
-    final bar = tester.getRect(find.byKey(viewerActionBarKey));
+    // Its left end: in clean mode the thumbnails take the middle.
+    final bar = Rect.fromCenter(
+      center: tester
+          .getRect(find.byKey(viewerActionBarKey))
+          .centerLeft
+          .translate(24, 0),
+      width: 8,
+      height: 8,
+    );
     final keep = tester.getRect(find.text('Keep'));
     final strip = tester.getRect(find.byType(GroupStrip));
     await tapPhoto(tester);
@@ -487,10 +494,7 @@ void main() {
     expect(actionButtons.hitTestable(), findsNothing);
     expect(find.text('Trash').hitTestable(), findsNothing);
     expect(find.text('Keep').hitTestable(), findsNothing);
-    expect(
-      find.text('2 duplicates · tap to compare').hitTestable(),
-      findsNothing,
-    );
+    expect(find.text('2 duplicates').hitTestable(), findsNothing);
   });
 
   testApp('a thumbnail in clean mode shows that photo and stays clean', (
@@ -557,7 +561,7 @@ void main() {
   ) async {
     final where = await openClean(tester, source());
     expect(shownName(tester), 'IMG_1.jpg');
-    await tester.dragFrom(where.bar.center, const Offset(-400, 0));
+    await tester.flingFrom(where.bar.center, const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(shownName(tester), 'IMG_2.jpg');
     expect(actionButtons.hitTestable(), findsNothing);
@@ -658,7 +662,7 @@ void main() {
 
     await tapPhoto(tester);
     expect(opacity(find.text('Keep')), 0);
-    expect(opacity(find.text('2 duplicates · tap to compare')), 0);
+    expect(opacity(find.text('2 duplicates')), 0);
     expect(opacity(find.byKey(viewerActionBarKey)), 0);
     expect(opacity(thumbnails.first), 1);
     expect(opacity(thumbnails.last), 1);
@@ -764,5 +768,61 @@ void main() {
       expect(actionButtons.hitTestable(), findsNothing);
     }
     expect(seen, {'IMG_1.jpg', 'IMG_3.jpg', 'IMG_5.jpg'});
+  });
+
+  testApp('one gradient, gone in clean mode, thumbnails at the bottom', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    final gradient = find.byKey(viewerGradientKey);
+    double opacity() => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(of: gradient, matching: find.byType(AnimatedOpacity))
+              .first,
+        )
+        .opacity;
+    // It covers the strip and the action bar: no edge between them.
+    final block = tester.getRect(gradient);
+    expect(block.top, tester.getRect(find.byType(GroupStrip)).top);
+    expect(block.bottom, 800);
+    expect(
+      find.descendant(
+        of: find.byType(GroupStrip),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).gradient != null,
+        ),
+      ),
+      findsNothing,
+    );
+    expect(opacity(), 1);
+    final before = tester.getRect(thumbnails.first);
+
+    await tapPhoto(tester);
+    expect(opacity(), 0);
+    final after = tester.getRect(thumbnails.first);
+    expect(after.top, greaterThan(before.bottom));
+    expect(after.bottom, inInclusiveRange(780, 800));
+
+    await tapPhoto(tester);
+    expect(opacity(), 1);
+    expect(tester.getRect(thumbnails.first), before);
+  });
+
+  testApp('the Best pill is whole, only on the best photo', (tester) async {
+    await pumpTestApp(tester, media: source());
+    await openPhoto(tester, 0);
+    expect(find.text('Best'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Best'));
+    await tester.pumpAndSettle();
+    final text = tester.renderObject<RenderParagraph>(find.text('Best'));
+    expect(
+      text.size.width,
+      greaterThanOrEqualTo(text.getMaxIntrinsicWidth(99)),
+    );
   });
 }

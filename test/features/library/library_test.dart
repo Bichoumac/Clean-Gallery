@@ -58,8 +58,9 @@ void main() {
     await tester.tap(find.text('Allow access'));
     await tester.pumpAndSettle();
     expect(permissions.mediaRequests, 1);
-    // Still denied: the app settings are opened.
-    expect(permissions.settingsOpened, 1);
+    // Opening the settings when Android shows no prompt any more is up to
+    // the service (android_permission_service_test.dart).
+    expect(permissions.settingsOpened, 0);
   });
 
   testApp('limited access shows the banner and the shared items', (

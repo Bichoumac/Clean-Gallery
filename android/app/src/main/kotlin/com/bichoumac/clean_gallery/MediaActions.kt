@@ -37,6 +37,10 @@ class MediaActions(
      * `false` when the user declined, `busy` if another request is open.
      */
     fun setFavorite(items: List<Item>, favorite: Boolean, result: MethodChannel.Result) {
+        if (items.size > MAX_REQUEST_ITEMS) {
+            result.error("too_many", "At most $MAX_REQUEST_ITEMS items per request", null)
+            return
+        }
         launchRequest(
             REQUEST_FAVORITE,
             result,
@@ -91,9 +95,17 @@ class MediaActions(
                     if (removeLocation && !item.isVideo) copyWithoutLocation(item, dir) else uriOf(item)
                 }
                 mainHandler.post {
-                    activity.startActivity(Intent.createChooser(shareIntent(items, uris), null))
-                    result.success(null)
+                    // The intent of thousands of items is too large for
+                    // Android: an error, not a crash.
+                    try {
+                        activity.startActivity(Intent.createChooser(shareIntent(items, uris), null))
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("share_failed", e.message, null)
+                    }
                 }
+            } catch (e: OutOfMemoryError) {
+                mainHandler.post { result.error("share_failed", e.message, null) }
             } catch (e: Exception) {
                 mainHandler.post { result.error("share_failed", e.message, null) }
             }

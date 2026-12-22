@@ -1,4 +1,5 @@
 import 'package:clean_gallery/analysis/best_picker.dart';
+import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:drift/drift.dart';
@@ -110,7 +111,7 @@ final class ManualGroupRepository {
   /// [add]).
   Future<void> removeItems(int groupId, Iterable<int> keys) => (_db.delete(
     _db.manualGroupItems,
-  )..where((t) => t.groupId.equals(groupId) & t.assetId.isIn(keys))).go();
+  )..where((t) => t.groupId.equals(groupId) & t.assetId.among(keys))).go();
 
   /// Merges the manual groups [groupIds] and the groups [others] (lists of
   /// item ids, e.g. the items of automatic groups) into one group: the union
@@ -179,6 +180,30 @@ final class ManualGroupRepository {
           for (final key in members)
             if (key != assetKey) key,
         ], wasBest: shownBest == assetKey);
+        return backup;
+      });
+
+  /// Takes the items with [ids] out of every manual group; a group left with
+  /// fewer than two items outside the trash is deleted. Returns what
+  /// [restore] needs to undo it, or `null` when no group holds them.
+  Future<ManualBackup?> removeEverywhere(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final out = _keys(ids).toSet();
+        final groupIds = {
+          for (final row in await _db.select(_db.manualGroupItems).get())
+            if (out.contains(row.assetId)) row.groupId,
+        };
+        if (groupIds.isEmpty) return null;
+        final backup = await _backup(groupIds.toList());
+        for (final id in groupIds) {
+          final members = await _members(id);
+          final shownBest = (await _outsideTrash(members)).firstOrNull;
+          await removeItems(id, members.where(out.contains));
+          await _settle(id, [
+            for (final key in members)
+              if (!out.contains(key)) key,
+          ], wasBest: out.contains(shownBest));
+        }
         return backup;
       });
 
@@ -277,16 +302,16 @@ final class ManualGroupRepository {
     final keys = [for (final id in ids) ?int.tryParse(id)];
     return (_db.delete(
       _db.manualGroupItems,
-    )..where((t) => t.assetId.isIn(keys))).go();
+    )..where((t) => t.assetId.among(keys))).go();
   }
 
   Future<ManualBackup> _backup(List<int> groupIds) async {
     final groups = await (_db.select(
       _db.manualGroups,
-    )..where((t) => t.id.isIn(groupIds))).get();
+    )..where((t) => t.id.among(groupIds))).get();
     final items = await (_db.select(
       _db.manualGroupItems,
-    )..where((t) => t.groupId.isIn(groupIds))).get();
+    )..where((t) => t.groupId.among(groupIds))).get();
     return ManualBackup._(groups, items);
   }
 
@@ -350,7 +375,7 @@ final class ManualGroupRepository {
       ..addColumns([_db.trashEntries.assetId]);
     final rows = await (_db.select(
       _db.assets,
-    )..where((t) => t.id.isIn(keys) & t.id.isNotInQuery(trashed))).get();
+    )..where((t) => t.id.among(keys) & t.id.isNotInQuery(trashed))).get();
     if (rows.isEmpty) return keys;
     final best = pickBest([for (final row in rows) row.toMediaItem()]);
     final bestKey = int.parse(best.id);
@@ -369,7 +394,7 @@ final class ManualGroupRepository {
     final pairs = _db.ignoredPairs;
     final rows = await (_db.select(
       pairs,
-    )..where((t) => t.assetA.isIn(all) & t.assetB.isIn(all))).get();
+    )..where((t) => t.assetA.among(all) & t.assetB.among(all))).get();
     return rows.any(
       (pair) => !before.any(
         (set) => set.contains(pair.assetA) && set.contains(pair.assetB),

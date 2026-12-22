@@ -223,6 +223,9 @@ class ThumbnailLoader(
             try {
                 val reply = work()
                 mainHandler.post { result.success(reply) }
+            } catch (e: OutOfMemoryError) {
+                // A very large photo: this one fails, the app goes on.
+                mainHandler.post { result.error("not_found", e.message, null) }
             } catch (e: Exception) {
                 mainHandler.post { result.error("not_found", e.message, null) }
             }

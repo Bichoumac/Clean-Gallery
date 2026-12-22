@@ -54,7 +54,8 @@ class InfoPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final info = ref.watch(mediaInfoProvider(item)).value;
+    final loading = ref.watch(mediaInfoProvider(item));
+    final info = loading.value;
     final metadata = info?.metadata;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final decimal = NumberFormat.decimalPatternDigits(
@@ -254,7 +255,7 @@ class InfoPanel extends ConsumerWidget {
                             _ => l10n.infoQuality,
                           },
                         ),
-                    if (info == null)
+                    if (loading.isLoading && info == null)
                       Padding(
                         padding: const EdgeInsets.only(left: 40, top: 4),
                         child: SizedBox.square(
@@ -392,7 +393,8 @@ String formatAperture(double aperture, String locale) =>
 
 /// Shutter speed as `1/125 s` below one second, `2 s` or `1.5 s` above.
 String formatShutter(double seconds, String locale) {
-  if (seconds >= 1 || seconds <= 0) return '${_trimmed(seconds, locale)} s';
+  // As cameras write it: fractions only below 0.3 s (0.8 s is not "1/1").
+  if (seconds >= 0.3 || seconds <= 0) return '${_trimmed(seconds, locale)} s';
   return '1/${(1 / seconds).round()} s';
 }
 

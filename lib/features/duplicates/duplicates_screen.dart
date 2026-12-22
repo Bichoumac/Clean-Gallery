@@ -74,6 +74,14 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
 
   MediaSelection get scope => widget.scope;
 
+  /// Leaves the merge or split mode, nothing changed.
+  void _leaveMode() => setState(() {
+    _merging = false;
+    _marked.clear();
+    _splitId = null;
+    _splitMarked.clear();
+  });
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -132,187 +140,196 @@ class _DuplicatesScreenState extends ConsumerState<DuplicatesScreen> {
       appSettingsControllerProvider.select((s) => s.duplicatePeriod),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: _merging || _splitId != null
-            ? IconButton(
-                tooltip: l10n.selectionClose,
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => setState(() {
-                  _merging = false;
-                  _marked.clear();
-                  _splitId = null;
-                  _splitMarked.clear();
-                }),
-              )
-            : null,
-        title: Text(l10n.duplicatesTitle),
-        actions: [
-          if (!_merging && _splitId == null && all.length > 1)
-            IconButton(
-              tooltip: l10n.duplicatesMergeGroups,
-              icon: const Icon(Icons.merge_rounded),
-              onPressed: () => setState(() => _merging = true),
-            ),
-          PopupMenuButton<bool>(
-            tooltip: l10n.sortTitle,
-            icon: const Icon(Icons.sort_rounded),
-            initialValue: _largestFirst,
-            onSelected: (value) => setState(() => _largestFirst = value),
-            itemBuilder: (context) => [
-              CheckedPopupMenuItem(
-                value: false,
-                checked: !_largestFirst,
-                child: Text(l10n.sortNewest),
+    // Nothing left to merge (a trash, a sync): the mode would be stuck.
+    if (all.length < 2) {
+      _merging = false;
+      _marked.clear();
+    }
+    return PopScope(
+      canPop: !_merging && _splitId == null,
+      // Back leaves the merge or split mode first.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveMode();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _merging || _splitId != null
+              ? IconButton(
+                  tooltip: l10n.selectionClose,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: _leaveMode,
+                )
+              : null,
+          title: Text(l10n.duplicatesTitle),
+          actions: [
+            if (!_merging && _splitId == null && all.length > 1)
+              IconButton(
+                tooltip: l10n.duplicatesMergeGroups,
+                icon: const Icon(Icons.merge_rounded),
+                onPressed: () => setState(() => _merging = true),
               ),
-              CheckedPopupMenuItem(
-                value: true,
-                checked: _largestFirst,
-                child: Text(l10n.sortMostDuplicates),
-              ),
-            ],
-          ),
-        ],
-        bottom: scanning
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(
-                  value: analysisFraction(scan),
-                  minHeight: 2,
+            PopupMenuButton<bool>(
+              tooltip: l10n.sortTitle,
+              icon: const Icon(Icons.sort_rounded),
+              initialValue: _largestFirst,
+              onSelected: (value) => setState(() => _largestFirst = value),
+              itemBuilder: (context) => [
+                CheckedPopupMenuItem(
+                  value: false,
+                  checked: !_largestFirst,
+                  child: Text(l10n.sortNewest),
                 ),
-              )
-            : null,
-      ),
-      body: Column(
-        children: [
-          // Says why photos of other dates are missing (issue #19).
-          if (period != null && _kind != DuplicateKind.manual)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InputChip(
-                  avatar: const Icon(Icons.date_range_rounded, size: 18),
-                  label: Text(
-                    l10n.duplicatesPeriodChip(formatPeriod(context, period)),
-                  ),
-                  deleteButtonTooltipMessage: l10n.periodReset,
-                  onDeleted: () => unawaited(
-                    ref
-                        .read(appSettingsControllerProvider.notifier)
-                        .setDuplicatePeriod(null),
-                  ),
+                CheckedPopupMenuItem(
+                  value: true,
+                  checked: _largestFirst,
+                  child: Text(l10n.sortMostDuplicates),
                 ),
-              ),
+              ],
             ),
-          Expanded(
-            child: switch (groups) {
-              AsyncData() when all.isEmpty => _Empty(scanning: scanning),
-              AsyncData() => ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  if (filters) ...[
-                    _KindChips(
-                      selected: _kind,
-                      counts: counts,
-                      onSelected: (kind) => setState(() => _kind = kind),
+          ],
+          bottom: scanning
+              ? PreferredSize(
+                  preferredSize: const Size.fromHeight(2),
+                  child: LinearProgressIndicator(
+                    value: analysisFraction(scan),
+                    minHeight: 2,
+                  ),
+                )
+              : null,
+        ),
+        body: Column(
+          children: [
+            // Says why photos of other dates are missing (issue #19).
+            if (period != null && _kind != DuplicateKind.manual)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: const Icon(Icons.date_range_rounded, size: 18),
+                    label: Text(
+                      l10n.duplicatesPeriodChip(formatPeriod(context, period)),
                     ),
-                    const SizedBox(height: 8),
+                    deleteButtonTooltipMessage: l10n.periodReset,
+                    onDeleted: () => unawaited(
+                      ref
+                          .read(appSettingsControllerProvider.notifier)
+                          .setDuplicatePeriod(null),
+                    ),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: switch (groups) {
+                AsyncData() when all.isEmpty => _Empty(scanning: scanning),
+                AsyncData() => ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    if (filters) ...[
+                      _KindChips(
+                        selected: _kind,
+                        counts: counts,
+                        onSelected: (kind) => setState(() => _kind = kind),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (shown.isEmpty)
+                      _Empty(scanning: scanning)
+                    else
+                      for (final kind in DuplicateKind.values)
+                        if (shown.where((g) => g.kind == kind).toList()
+                            case final section when section.isNotEmpty) ...[
+                          // A single kind is named by its chip.
+                          if (_kind == null)
+                            _SectionTitle(_kindTitle(l10n, kind)),
+                          for (final group in section)
+                            _GroupCard(
+                              key: ValueKey(group.id),
+                              scope: scope,
+                              group: group,
+                              heroGroup: heroGroup,
+                              merging: _merging,
+                              locked: _merging || _splitId != null,
+                              splitting: _splitId == group.id,
+                              splitMarked: _splitMarked,
+                              onSplitMark: (id) => setState(
+                                () =>
+                                    _splitMarked.add(id) ||
+                                    _splitMarked.remove(id),
+                              ),
+                              onStartSplit: () => setState(() {
+                                _splitId = group.id;
+                                _splitMarked.clear();
+                              }),
+                              marked: _marked.contains(group.id),
+                              onMark: (on) => setState(
+                                () => on
+                                    ? _marked.add(group.id)
+                                    : _marked.remove(group.id),
+                              ),
+                            ),
+                        ],
                   ],
-                  if (shown.isEmpty)
-                    _Empty(scanning: scanning)
-                  else
-                    for (final kind in DuplicateKind.values)
-                      if (shown.where((g) => g.kind == kind).toList()
-                          case final section when section.isNotEmpty) ...[
-                        // A single kind is named by its chip.
-                        if (_kind == null)
-                          _SectionTitle(_kindTitle(l10n, kind)),
-                        for (final group in section)
-                          _GroupCard(
-                            key: ValueKey(group.id),
-                            scope: scope,
-                            group: group,
-                            heroGroup: heroGroup,
-                            merging: _merging,
-                            locked: _merging || _splitId != null,
-                            splitting: _splitId == group.id,
-                            splitMarked: _splitMarked,
-                            onSplitMark: (id) => setState(
-                              () =>
-                                  _splitMarked.add(id) ||
-                                  _splitMarked.remove(id),
-                            ),
-                            onStartSplit: () => setState(() {
-                              _splitId = group.id;
-                              _splitMarked.clear();
-                            }),
-                            marked: _marked.contains(group.id),
-                            onMark: (on) => setState(
-                              () => on
-                                  ? _marked.add(group.id)
-                                  : _marked.remove(group.id),
-                            ),
-                          ),
-                      ],
-                ],
-              ),
-              _ => const Center(child: CircularProgressIndicator()),
-            },
-          ),
-        ],
-      ),
-      bottomNavigationBar: _splitId != null
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
-                  onPressed:
-                      _splitMarked.length < 2 ||
-                          _splitMarked.length >=
-                              (all
-                                  .firstWhere((g) => g.id == _splitId)
-                                  .items
-                                  .length)
-                      ? null
-                      : () => unawaited(
-                          _split(all.firstWhere((g) => g.id == _splitId)),
-                        ),
-                  icon: const Icon(Icons.call_split_rounded),
-                  label: Text(l10n.duplicatesSplitButton(_splitMarked.length)),
                 ),
-              ),
-            )
-          : _merging
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
-                  onPressed: _marked.length < 2
-                      ? null
-                      : () => unawaited(
-                          _merge([
-                            for (final group in all)
-                              if (_marked.contains(group.id)) group,
-                          ]),
-                        ),
-                  icon: const Icon(Icons.merge_rounded),
-                  label: Text(l10n.duplicatesMergeButton(_marked.length)),
-                ),
-              ),
-            )
-          : picked.isEmpty
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
-                  onPressed: () => _cleanAll(context, ref, picked),
-                  icon: const Icon(Icons.cleaning_services_rounded),
-                  label: Text(l10n.duplicatesCleanAll),
-                ),
-              ),
+                _ => const Center(child: CircularProgressIndicator()),
+              },
             ),
+          ],
+        ),
+        bottomNavigationBar: _splitId != null
+            ? SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: FilledButton.icon(
+                    onPressed:
+                        _splitMarked.length < 2 ||
+                            _splitMarked.length >=
+                                (all
+                                    .firstWhere((g) => g.id == _splitId)
+                                    .items
+                                    .length)
+                        ? null
+                        : () => unawaited(
+                            _split(all.firstWhere((g) => g.id == _splitId)),
+                          ),
+                    icon: const Icon(Icons.call_split_rounded),
+                    label: Text(
+                      l10n.duplicatesSplitButton(_splitMarked.length),
+                    ),
+                  ),
+                ),
+              )
+            : _merging
+            ? SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: FilledButton.icon(
+                    onPressed: _marked.length < 2
+                        ? null
+                        : () => unawaited(
+                            _merge([
+                              for (final group in all)
+                                if (_marked.contains(group.id)) group,
+                            ]),
+                          ),
+                    icon: const Icon(Icons.merge_rounded),
+                    label: Text(l10n.duplicatesMergeButton(_marked.length)),
+                  ),
+                ),
+              )
+            : picked.isEmpty
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: FilledButton.icon(
+                    onPressed: () => _cleanAll(context, ref, picked),
+                    icon: const Icon(Icons.cleaning_services_rounded),
+                    label: Text(l10n.duplicatesCleanAll),
+                  ),
+                ),
+              ),
+      ),
     );
   }
 
@@ -497,12 +514,36 @@ class _GroupCard extends ConsumerWidget {
     );
   }
 
-  /// Never groups these photos again; the group disappears.
-  Future<void> _notDuplicates(BuildContext context, WidgetRef ref) async {
+  /// Undoes an automatic group for good, or takes [item] out of it.
+  Future<void> _separate(
+    BuildContext context,
+    WidgetRef ref, [
+    MediaItem? item,
+  ]) async {
     final messenger = ScaffoldMessenger.of(context);
-    final message = AppLocalizations.of(context).duplicatesIgnored;
-    await ref.read(duplicateScanProvider.notifier).ignore(group);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    final l10n = AppLocalizations.of(context);
+    final scan = ref.read(duplicateScanProvider.notifier);
+    final undo = item == null
+        ? await scan.ignore(group)
+        : await scan.separate([item.id], groupId: group.id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text(
+            item == null
+                ? l10n.duplicatesIgnored
+                : l10n.duplicatesRemovedFromGroup,
+          ),
+          action: undo == null
+              ? null
+              : SnackBarAction(
+                  label: l10n.actionUndo,
+                  onPressed: () => unawaited(scan.undoSeparate(undo)),
+                ),
+        ),
+      );
   }
 
   @override
@@ -555,11 +596,13 @@ class _GroupCard extends ConsumerWidget {
                                     duplicateSelectionProvider(scope).notifier,
                                   )
                                   .toggle(group, item.id),
-                        onRemove: group.isManual && !locked
-                            ? () => unawaited(
-                                removeFromGroup(context, ref, group, item),
-                              )
-                            : null,
+                        onRemove: locked
+                            ? null
+                            : () => unawaited(
+                                group.isManual
+                                    ? removeFromGroup(context, ref, group, item)
+                                    : _separate(context, ref, item),
+                              ),
                       ),
                     ),
                 ],
@@ -570,12 +613,16 @@ class _GroupCard extends ConsumerWidget {
               alignment: MainAxisAlignment.spaceBetween,
               overflowAlignment: OverflowBarAlignment.end,
               children: [
-                if (group.kind == DuplicateKind.similar)
+                if (!group.isManual)
                   TextButton(
                     onPressed: locked
                         ? null
-                        : () => _notDuplicates(context, ref),
-                    child: Text(l10n.duplicatesNotDuplicates),
+                        : () => unawaited(_separate(context, ref)),
+                    child: Text(
+                      group.kind == DuplicateKind.similar
+                          ? l10n.duplicatesNotDuplicates
+                          : l10n.duplicatesUngroup,
+                    ),
                   ),
                 if (group.isManual)
                   TextButton(
@@ -681,9 +728,17 @@ class _Member extends StatelessWidget {
                   if (isBest)
                     const PositionedDirectional(
                       top: 8,
-                      start: 8,
+                      start: 6,
+                      // Stops before the round button.
+                      end: 38,
                       // Taps go through to the photo.
-                      child: IgnorePointer(child: BestPill()),
+                      child: IgnorePointer(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          heightFactor: 1,
+                          child: BestPill(),
+                        ),
+                      ),
                     ),
                   if (onRemove != null)
                     PositionedDirectional(
@@ -692,8 +747,14 @@ class _Member extends StatelessWidget {
                       child: IconButton(
                         tooltip: l10n.duplicatesRemoveFromGroup,
                         onPressed: onRemove,
+                        // Dark, to read on any photo.
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          minimumSize: const Size.square(36),
+                        ),
                         icon: const Icon(
                           Icons.link_off_rounded,
+                          size: 20,
                           color: Colors.white,
                         ),
                       ),
@@ -718,7 +779,8 @@ class _Member extends StatelessWidget {
                             : picked
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded,
-                        color: picked ? colors.primary : Colors.white,
+                        // Bright in both themes, on a dimmed photo.
+                        color: picked ? colors.primaryContainer : Colors.white,
                       ),
                     ),
                   ),
@@ -738,7 +800,8 @@ class _Member extends StatelessWidget {
           Text(
             formatMediaDate(context, item.takenAt),
             style: details,
-            maxLines: 1,
+            // Two with large text: the time tells near copies apart.
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           // Where each copy is tells them apart; shown in full, since the
@@ -763,13 +826,15 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Center(
-      child: EmptyState(
-        padding: const EdgeInsets.all(32),
-        title: scanning ? l10n.duplicatesScanning : l10n.duplicatesEmpty,
-        body: scanning ? null : l10n.duplicatesEmptyHelp,
-        bodyWidget: scanning
-            ? const AnalysisProgressText(textAlign: TextAlign.center)
-            : null,
+      child: SingleChildScrollView(
+        child: EmptyState(
+          padding: const EdgeInsets.all(32),
+          title: scanning ? l10n.duplicatesScanning : l10n.duplicatesEmpty,
+          body: scanning ? null : l10n.duplicatesEmptyHelp,
+          bodyWidget: scanning
+              ? const AnalysisProgressText(textAlign: TextAlign.center)
+              : null,
+        ),
       ),
     );
   }

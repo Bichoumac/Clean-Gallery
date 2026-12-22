@@ -2,7 +2,7 @@
 
 A photo and video gallery for Android, built with Flutter, with cleanup tools: a virtual folder of likely duplicates, a swipe-to-sort mode and a trash, either Android's or Clean Gallery's as chosen in Settings. **Your photos never leave your device.**
 
-Last updated: 2026-11-08 — Open source
+Last updated: 2026-12-22 — Release 1.2.1
 
 The app is free software under the [GNU GPL v3](LICENSE): no ads, no in-app purchase, no tracking. Its [privacy policy](PRIVACY.md) fits on one page.
 
@@ -38,7 +38,7 @@ Milestones **M0** to **M9**, the [visual refresh](docs/visual-refresh.md) and th
 | Android SDK | Platform 37 (compile) and 36 (target), build-tools 36 |
 | Gradle / AGP | 9.6.0 / 9.4.1 (downloaded by the wrapper) |
 | RAM | 8 GB minimum for Gradle builds |
-| Device | Android 11 (API 30) or later |
+| Device | Android 14 or later; installs from Android 11 (API 30), untested there |
 
 The first Android build downloads Gradle and the missing SDK packages, and takes about 25 minutes on a modest laptop.
 

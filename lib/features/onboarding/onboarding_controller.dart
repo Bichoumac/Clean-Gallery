@@ -48,7 +48,16 @@ class OnboardingController extends _$OnboardingController {
     if (access != MediaAccess.denied) {
       await permissions.requestLocationAccess();
     }
+    if (!ref.mounted) return;
     state = state.copyWith(isRequesting: false, mediaAccess: access);
+  }
+
+  /// Reads the access again when the user comes back from the system
+  /// settings, where they may have changed it.
+  Future<void> refreshAccess() async {
+    if (state.mediaAccess == null || state.isRequesting) return;
+    final access = await ref.read(permissionServiceProvider).mediaAccess();
+    if (ref.mounted) state = state.copyWith(mediaAccess: access);
   }
 
   /// Opens this app's system settings, to widen a partial or denied grant.

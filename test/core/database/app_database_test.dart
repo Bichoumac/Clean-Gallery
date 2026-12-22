@@ -7,6 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fakes.dart';
 
+/// `ignored_pairs` as every version before 9 had it.
+const _ignoredPairs =
+    'CREATE TABLE "ignored_pairs" ("asset_a" INTEGER NOT NULL, '
+    '"asset_b" INTEGER NOT NULL, PRIMARY KEY ("asset_a", "asset_b"))';
+
 void main() {
   late AppDatabase db;
 
@@ -27,8 +32,8 @@ void main() {
     takenAt: DateTime(2026),
   );
 
-  test('schema version is 8', () {
-    expect(db.schemaVersion, 8);
+  test('schema version is 9', () {
+    expect(db.schemaVersion, 9);
   });
 
   test('stores enums by name', () async {
@@ -115,6 +120,7 @@ void main() {
               'INSERT INTO trash_entries VALUES (7, 300, 400, '
               "'Camera')",
             )
+            ..execute(_ignoredPairs)
             ..userVersion = 1;
         },
       ),
@@ -166,6 +172,7 @@ void main() {
                 "'DCIM/Camera/', 'a.jpg', 'image/jpeg', 'photo', 10, 4, 3, "
                 '100, 200, 42, 1)',
               )
+              ..execute(_ignoredPairs)
               ..userVersion = 2;
           },
         ),
@@ -244,6 +251,7 @@ void main() {
               ..execute("INSERT INTO trash_entries VALUES (7, 300, 400, 'C')")
               ..execute("INSERT INTO user_albums VALUES (1, 'Trip', NULL, 500)")
               ..execute('INSERT INTO user_album_items VALUES (1, 7, 600)')
+              ..execute(_ignoredPairs)
               ..userVersion = 7;
           },
         ),
@@ -291,27 +299,29 @@ void main() {
     final old = AppDatabase(
       NativeDatabase.memory(
         setup: (raw) {
-          // The version 3 assets table, as Drift created it.
-          raw.execute(
-            'CREATE TABLE "assets" ("id" INTEGER NOT NULL, '
-            '"folder" TEXT NOT NULL, "bucket_id" TEXT NULL, '
-            '"relative_path" TEXT NOT NULL, '
-            '"file_name" TEXT NOT NULL, "mime_type" TEXT NOT NULL, '
-            '"kind" TEXT NOT NULL, "size_bytes" INTEGER NOT NULL, '
-            '"width" INTEGER NOT NULL, "height" INTEGER NOT NULL, '
-            '"duration_ms" INTEGER NULL, "modified_at" INTEGER NOT NULL, '
-            '"taken_at" INTEGER NOT NULL, "media_revision" INTEGER NULL, '
-            '"capture_at" INTEGER NULL, "capture_source" TEXT NULL, '
-            '"content_hash" TEXT NULL, "d_hash" INTEGER NULL, '
-            '"p_hash" INTEGER NULL, "blur_score" REAL NULL, '
-            '"brightness" REAL NULL, "burst_id" TEXT NULL, '
-            '"is_screenshot" INTEGER NOT NULL DEFAULT 0, '
-            '"is_favorite" INTEGER NOT NULL DEFAULT 0, '
-            '"latitude" REAL NULL, "longitude" REAL NULL, '
-            '"camera_model" TEXT NULL, '
-            '"analysis_version" INTEGER NOT NULL DEFAULT 0, '
-            'PRIMARY KEY ("id"))',
-          );
+          raw
+            ..execute(_ignoredPairs)
+            // The version 3 assets table, as Drift created it.
+            ..execute(
+              'CREATE TABLE "assets" ("id" INTEGER NOT NULL, '
+              '"folder" TEXT NOT NULL, "bucket_id" TEXT NULL, '
+              '"relative_path" TEXT NOT NULL, '
+              '"file_name" TEXT NOT NULL, "mime_type" TEXT NOT NULL, '
+              '"kind" TEXT NOT NULL, "size_bytes" INTEGER NOT NULL, '
+              '"width" INTEGER NOT NULL, "height" INTEGER NOT NULL, '
+              '"duration_ms" INTEGER NULL, "modified_at" INTEGER NOT NULL, '
+              '"taken_at" INTEGER NOT NULL, "media_revision" INTEGER NULL, '
+              '"capture_at" INTEGER NULL, "capture_source" TEXT NULL, '
+              '"content_hash" TEXT NULL, "d_hash" INTEGER NULL, '
+              '"p_hash" INTEGER NULL, "blur_score" REAL NULL, '
+              '"brightness" REAL NULL, "burst_id" TEXT NULL, '
+              '"is_screenshot" INTEGER NOT NULL DEFAULT 0, '
+              '"is_favorite" INTEGER NOT NULL DEFAULT 0, '
+              '"latitude" REAL NULL, "longitude" REAL NULL, '
+              '"camera_model" TEXT NULL, '
+              '"analysis_version" INTEGER NOT NULL DEFAULT 0, '
+              'PRIMARY KEY ("id"))',
+            );
           // Sharp, blurry, unreadable thumbnail, and not analysed yet.
           for (final (id, blur, version) in [
             (1, '120.0', 2),
@@ -375,6 +385,7 @@ void main() {
               "(1, 'Camera', 'DCIM/Camera/', 'a.jpg', 'image/jpeg', "
               "'photo', 10, 4, 3, 100, 200, 40.0, 3)",
             )
+            ..execute(_ignoredPairs)
             ..userVersion = 4;
         },
       ),
@@ -397,6 +408,7 @@ void main() {
               '"value" TEXT NOT NULL, PRIMARY KEY ("key"))',
             )
             ..execute("INSERT INTO settings VALUES ('k', 'v')")
+            ..execute(_ignoredPairs)
             ..userVersion = 5;
         },
       ),
@@ -433,6 +445,7 @@ void main() {
                 '"value" TEXT NOT NULL, PRIMARY KEY ("key"))',
               )
               ..execute("INSERT INTO settings VALUES ('k', 'v')")
+              ..execute(_ignoredPairs)
               ..userVersion = 6;
           },
         ),
@@ -504,5 +517,19 @@ void main() {
       await settings.writeBool('flag', value: true);
       expect(await settings.readBool('flag'), isTrue);
     });
+  });
+
+  test('migration 8 → 9 keeps the ignored pairs, not certain', () async {
+    final old = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) => raw
+          ..execute(_ignoredPairs)
+          ..execute('INSERT INTO ignored_pairs VALUES (1, 2)')
+          ..userVersion = 8,
+      ),
+    );
+    addTearDown(old.close);
+    final row = await old.select(old.ignoredPairs).getSingle();
+    expect((row.assetA, row.assetB, row.certain), (1, 2, false));
   });
 }

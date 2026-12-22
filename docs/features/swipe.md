@@ -2,7 +2,7 @@
 
 Sort photos one at a time: swipe left to move a photo to the trash, right to keep it. Opened from the Stats tab.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -82,6 +82,7 @@ Routes: `/stats/swipe` (sources, in the Stats branch) and `/swipe?source=<key>&n
 - **Favorite declined** in the system prompt: the card is still kept; a snackbar says favorites were not changed.
 - **Fast swipes**: a card already flying ignores new drags and buttons until it is gone.
 - **An item deleted from the device** after it was decided leaves its session (cascade on `swipe_history`).
+- **Several swipes left in a row** with Android's trash: Android shows one question at a time, so the requests wait for their turn (1.2.1).
 
 ## Tests
 

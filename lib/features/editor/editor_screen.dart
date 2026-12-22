@@ -113,6 +113,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   bool _showOriginal = false;
   bool _saving = false;
 
+  /// Whether the photo cannot be read (deleted, damaged).
+  bool _unreadable = false;
+
   /// The preview, decoded once.
   EditSource? _source;
   ImageStream? _stream;
@@ -120,7 +123,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final previous = _source;
     setState(() => _source = EditSource(info.image));
     previous?.dispose();
-  }, onError: (_, _) {});
+  }, onError: (_, _) => setState(() => _unreadable = true));
 
   MediaItem get photo => widget.photo;
 
@@ -226,9 +229,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final mode = await showModalBottomSheet<SaveMode>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      // Scrolls when it does not fit (landscape, large text).
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               leading: const Icon(Icons.library_add_outlined),
@@ -250,6 +255,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final edit = ref.read(photoEditorProvider(photo)).edit;
+    final index = ref.read(mediaIndexProvider.notifier);
+    final actions = ref.read(mediaActionsProvider);
     setState(() => _saving = true);
     EditSource? full;
     try {
@@ -274,12 +281,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             height: height,
             rgba: bytes.buffer.asUint8List(),
           );
-      await ref.read(mediaIndexProvider.notifier).sync();
-      // With Android's trash the user may decline: then the original
-      // stays and the edit is only a copy.
-      final replaced =
-          mode == SaveMode.replace &&
-          (await ref.read(mediaActionsProvider).trash([photo])).isNotEmpty;
+      // The copy is saved from here on: what fails next must not say that
+      // it is not, or the user would save it twice.
+      var replaced = false;
+      try {
+        await index.sync();
+        // With Android's trash the user may decline: then the original
+        // stays and the edit is only a copy.
+        replaced =
+            mode == SaveMode.replace &&
+            (await actions.trash([photo])).isNotEmpty;
+      } on Object {
+        // Listed by the next sync; the original stays.
+      }
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -287,7 +301,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ),
         ),
       );
-      navigator.pop(id);
+      if (mounted) navigator.pop(id);
     } on Object {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -379,7 +393,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: source == null
-                            ? const Center(child: CircularProgressIndicator())
+                            ? Center(
+                                child: _unreadable
+                                    ? Text(l10n.photoUnreadable)
+                                    : const CircularProgressIndicator(),
+                              )
                             : LayoutBuilder(
                                 builder: (context, box) {
                                   if (_showOriginal) {

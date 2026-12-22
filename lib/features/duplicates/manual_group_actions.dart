@@ -300,6 +300,153 @@ Future<bool> splitGroup(
   return result != null;
 }
 
+/// Groups [items] in one tap: a group built by hand that lies entirely among
+/// them takes the others in (several become one), else a new group is made.
+/// The snackbar offers *Undo*. Nothing changes when one
+/// group holds them all already.
+Future<void> groupItems(
+  BuildContext context,
+  WidgetRef ref,
+  List<MediaItem> items,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final ids = {for (final item in items) item.id};
+  final groups = await ref.read(
+    duplicateGroupsProvider(MediaSelection.all).future,
+  );
+  bool among(DuplicateGroup group) =>
+      group.items.every((item) => ids.contains(item.id));
+  final SnackBar snack;
+  if (ids.length < 2) {
+    snack = SnackBar(content: Text(l10n.compareNeedTwo));
+  } else if (groups.any(
+    (g) => g.items.map((i) => i.id).toSet().containsAll(ids),
+  )) {
+    snack = SnackBar(content: Text(l10n.compareAlreadyGrouped));
+  } else {
+    final change = await repository.merge(
+      [
+        for (final group in groups)
+          if (group.isManual && among(group)) group.manualId,
+      ],
+      [ids],
+    );
+    snack = change == null
+        ? SnackBar(content: Text(l10n.compareNeedTwo))
+        : SnackBar(
+            persist: false,
+            content: Text(l10n.groupedSnack(ids.length)),
+            action: SnackBarAction(
+              label: l10n.actionUndo,
+              onPressed: () => unawaited(repository.restore(change.undo)),
+            ),
+          );
+  }
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(snack);
+}
+
+/// Takes [items] out of every group, built by hand or found by the app, for
+/// good: no later analysis groups them with those photos again. The files
+/// are untouched. The snackbar offers *Undo*; [onUndone] then runs.
+Future<void> ungroupItems(
+  BuildContext context,
+  WidgetRef ref,
+  List<MediaItem> items, {
+  VoidCallback? onUndone,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final repository = ref.read(manualGroupRepositoryProvider);
+  final scan = ref.read(duplicateScanProvider.notifier);
+  final ids = [for (final item in items) item.id];
+  final manual = await repository.removeEverywhere(ids);
+  final automatic = await scan.separate(ids);
+  if (manual == null && automatic == null) return;
+  Future<void> undo() async {
+    if (manual != null) await repository.restore(manual);
+    if (automatic != null) await scan.undoSeparate(automatic);
+    onUndone?.call();
+  }
+
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        persist: false,
+        content: Text(l10n.ungroupedSnack(ids.length)),
+        action: SnackBarAction(
+          label: l10n.actionUndo,
+          onPressed: () => unawaited(undo()),
+        ),
+      ),
+    );
+}
+
+/// *Group* and *Ungroup* for the items picked in a grid, one tap each, as
+/// labelled buttons above the selection bar: *Group* from two items that are
+/// not in one group yet, *Ungroup* when one of them is in a group.
+class SelectionGroupButtons extends ConsumerWidget {
+  /// Creates the buttons for [items]; [onDone] ends the selection.
+  const SelectionGroupButtons({
+    required this.items,
+    required this.onDone,
+    super.key,
+  });
+
+  /// The items picked.
+  final List<MediaItem> items;
+
+  /// Called once an action started.
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final groups =
+        ref.watch(duplicateGroupsProvider(MediaSelection.all)).value ??
+        const <DuplicateGroup>[];
+    final ids = {for (final item in items) item.id};
+    final grouped = groups.any(
+      (group) => group.items.any((item) => ids.contains(item.id)),
+    );
+    final oneGroup = groups.any(
+      (group) => group.items.map((item) => item.id).toSet().containsAll(ids),
+    );
+    Widget button(IconData icon, String label, VoidCallback action) =>
+        FilledButton.icon(
+          style: FilledButton.styleFrom(elevation: 3),
+          onPressed: () {
+            action();
+            onDone();
+          },
+          icon: Icon(icon),
+          label: Text(label),
+        );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      children: [
+        if (ids.length > 1 && !oneGroup)
+          button(
+            Icons.filter_none_rounded,
+            l10n.actionGroup,
+            () => unawaited(groupItems(context, ref, items)),
+          ),
+        if (grouped)
+          button(
+            Icons.link_off_rounded,
+            l10n.duplicatesUngroup,
+            () => unawaited(ungroupItems(context, ref, items)),
+          ),
+      ],
+    );
+  }
+}
+
 /// What the user picked in the [_AddToGroupSheet].
 sealed class _GroupChoice {
   const _GroupChoice();

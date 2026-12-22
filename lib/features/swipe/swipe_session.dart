@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clean_gallery/core/database/swipe_repository.dart';
 import 'package:clean_gallery/core/media/media_actions.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/settings/app_settings.dart';
@@ -70,11 +71,19 @@ class SwipeSession extends _$SwipeSession {
   /// must remove that swipe, not the one before.
   Future<void> _writes = Future.value();
 
+  late SwipeRepository _repository;
+
+  /// Number of the next decision: above every one saved, also when a
+  /// decision in the middle was taken back.
+  int _nextOrder = 0;
+
   @override
   Future<SwipeSessionState> build(SwipeSource source) async {
     final index = ref.read(mediaIndexRepositoryProvider);
     final selection = ref.read(swipeSelectionProvider(source));
-    final rows = await ref.read(swipeRepositoryProvider).decisions(source.key);
+    _repository = ref.read(swipeRepositoryProvider);
+    final rows = await _repository.decisions(source.key);
+    _nextOrder = await _repository.nextOrder(source.key);
     final trashed = await ref.read(trashRepositoryProvider).trashedIds();
     final decidedIds = {for (final row in rows) '${row.assetId}'};
     final items = await index.load(selection);
@@ -107,7 +116,11 @@ class SwipeSession extends _$SwipeSession {
     final session = state.value;
     final item = session?.current;
     if (session == null || item == null) return true;
-    final order = session.decisions.length;
+    // Read before any wait: the screen can close meanwhile, and what was
+    // decided must still be done.
+    final repository = _repository;
+    final actions = ref.read(mediaActionsProvider);
+    final order = _nextOrder++;
     state = AsyncData(
       SwipeSessionState(
         remaining: session.remaining.sublist(1),
@@ -115,16 +128,13 @@ class SwipeSession extends _$SwipeSession {
       ),
     );
     await _write(
-      () => ref
-          .read(swipeRepositoryProvider)
-          .record(
-            source.key,
-            order: order,
-            assetId: int.parse(item.id),
-            action: action,
-          ),
+      () => repository.record(
+        source.key,
+        order: order,
+        assetId: int.parse(item.id),
+        action: action,
+      ),
     );
-    final actions = ref.read(mediaActionsProvider);
     switch (action) {
       case SwipeAction.keep:
         return true;
@@ -135,7 +145,7 @@ class SwipeSession extends _$SwipeSession {
           return true;
         }
         // Android's trash was declined: the card comes back.
-        await _takeBack();
+        await _takeBack(item.id);
         return false;
       case SwipeAction.favorite:
         if (item.isFavorite) return true;
@@ -201,7 +211,7 @@ class SwipeSession extends _$SwipeSession {
     final inSystem = token?.destination == _android;
     // Android asks first: the card comes back only once it accepted.
     if (inSystem && !await actions.restore(token!)) return false;
-    final last = await _takeBack();
+    final last = await _takeBack(next.item.id);
     if (last == null) return true;
     switch (last.action) {
       case SwipeAction.keep:
@@ -221,32 +231,34 @@ class SwipeSession extends _$SwipeSession {
     return true;
   }
 
-  /// Brings the last decision's card back on top and forgets the decision;
-  /// returns it, or `null` when there is none.
-  Future<SwipeDecision?> _takeBack() async {
-    final session = state.value;
-    if (session == null || session.decisions.isEmpty) return null;
-    final last = session.decisions.last;
-    state = AsyncData(
-      SwipeSessionState(
-        remaining: [last.item, ...session.remaining],
-        decisions: session.decisions.sublist(0, session.decisions.length - 1),
-        returned: last,
-      ),
-    );
-    await _write(
-      () => ref
-          .read(swipeRepositoryProvider)
-          .removeAsset(source.key, int.parse(last.item.id)),
-    );
-    return last;
+  /// Brings the card of item [id] back on top and forgets the decision on
+  /// it; returns it, or `null` when there is none. Not simply the last one:
+  /// the user may have sorted other cards while Android's prompt was open.
+  Future<SwipeDecision?> _takeBack(String id) async {
+    final repository = _repository;
+    final session = ref.mounted ? state.value : null;
+    final taken = session?.decisions.where((d) => d.item.id == id).lastOrNull;
+    if (session != null && taken != null) {
+      state = AsyncData(
+        SwipeSessionState(
+          remaining: [taken.item, ...session.remaining],
+          decisions: [
+            for (final decision in session.decisions)
+              if (!identical(decision, taken) && decision != taken) decision,
+          ],
+          returned: taken,
+        ),
+      );
+    }
+    await _write(() => repository.removeAsset(source.key, int.parse(id)));
+    return taken;
   }
 
   /// Forgets the decisions of this session and starts it again with the
   /// items still in the library. Trashed items stay in the trash.
   Future<void> restart() async {
-    await _write(() => ref.read(swipeRepositoryProvider).clear(source.key));
-    ref.invalidateSelf();
+    await _write(() => _repository.clear(source.key));
+    if (ref.mounted) ref.invalidateSelf();
   }
 
   Future<void> _write(Future<void> Function() write) {

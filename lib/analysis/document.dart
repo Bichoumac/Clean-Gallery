@@ -215,6 +215,23 @@ double _distance(Point a, Point b) =>
   ),
 );
 
+/// Whether [corners] (top left, top right, bottom right, bottom left) frame a
+/// page: a convex shape, turning clockwise, no two corners at the same
+/// place. Others (crossed, in line) have no flat page.
+bool isPage(List<Point> corners) {
+  for (var i = 0; i < 4; i++) {
+    final (ax, ay) = corners[i];
+    final (bx, by) = corners[(i + 1) % 4];
+    final (cx, cy) = corners[(i + 2) % 4];
+    final turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+    if (turn < _minTurn) return false;
+  }
+  return true;
+}
+
+/// Below this, in fractions of the image, three corners are in line.
+const _minTurn = 0.0005;
+
 /// How a scanned page is rendered.
 enum DocumentMode {
   /// Colors kept, light stretched.

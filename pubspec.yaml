@@ -1,7 +1,7 @@
 name: clean_gallery
 description: "Clean Gallery: a private, open-source photo and video gallery for Android with cleanup tools."
 publish_to: 'none'
-version: 1.2.0+3
+version: 1.2.1+4
 
 environment:
   sdk: ^3.13.7

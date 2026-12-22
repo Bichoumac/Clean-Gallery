@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:clean_gallery/core/brand/best_pill.dart';
+import 'package:clean_gallery/core/brand/petal_mark.dart';
 import 'package:clean_gallery/core/providers.dart';
 import 'package:clean_gallery/core/theme/app_motion.dart';
 import 'package:clean_gallery/domain/duplicate_group.dart';
@@ -9,6 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Side of a thumbnail of the strip, in logical pixels.
 const _thumbSide = 56.0;
+
+/// Room between the thumbnails and the buttons, and under the buttons.
+const _rowGap = 6.0;
+const _buttonsBottom = 4.0;
 
 /// Below this room, in logical pixels, the strip drops its thumbnails and
 /// keeps the title line and the Trash and Keep row (issue #30: in landscape
@@ -23,7 +30,7 @@ const _maxTextGrowth = 1.5;
 
 /// The duplicate group of the photo shown in the viewer, at the bottom of
 /// the screen: its thumbnails in a row that scrolls sideways, the suggested
-/// one marked *Best*, and large *Trash* and *Keep* buttons to sort the
+/// one marked with a petal, and large *Trash* and *Keep* buttons to sort the
 /// group one photo at a time. On a short screen (under 500 dp high, as a
 /// phone in landscape) the thumbnails row is left out.
 ///
@@ -42,6 +49,9 @@ class GroupStrip extends ConsumerWidget {
     required this.onTrash,
     required this.onUndo,
     this.onRemove,
+    this.onUngroup,
+    this.footer,
+    this.footerHeight = 0,
     this.controlsVisible = true,
     this.short,
     super.key,
@@ -53,8 +63,9 @@ class GroupStrip extends ConsumerWidget {
   final bool? short;
 
   /// Whether the viewer's controls show. In clean mode (`false`) only the
-  /// thumbnails stay: the title line and the buttons fade out in place
-  /// (the strip keeps its height) and stop taking taps.
+  /// thumbnails stay, and slide down to the bottom of the screen; the title
+  /// line and the buttons fade out in place (the strip keeps its height)
+  /// and stop taking taps.
   final bool controlsVisible;
 
   /// The group, as when the viewer reached it.
@@ -87,9 +98,20 @@ class GroupStrip extends ConsumerWidget {
   /// is none.
   final VoidCallback? onUndo;
 
-  /// Takes the item shown out of its manual group (it is not trashed);
-  /// `null` for an automatic group or when the item shown is not in it.
+  /// Takes the item shown out of the group (it is not trashed); `null` when
+  /// the item shown is not in it.
   final VoidCallback? onRemove;
+
+  /// Undoes the whole group; no item is trashed. `null` to leave it out.
+  final VoidCallback? onUngroup;
+
+  /// The viewer's action bar, under the strip and part of it: in clean mode
+  /// it fades and the thumbnails slide over its place, [footerHeight] high
+  /// without the system bar's room.
+  final Widget? footer;
+
+  /// See [footer].
+  final double footerHeight;
 
   /// Whether the screen is short (under 500 dp of room, in any orientation;
   /// more at a large text size): the strip then has no thumbnails row, and
@@ -121,142 +143,307 @@ class GroupStrip extends ConsumerWidget {
     final onUndo = this.onUndo;
     final short = this.short ?? isShort(context);
 
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        // The gradient is a layer of its own, so that it stops taking taps
-        // in clean mode (the photo behind gets them). It stays drawn.
-        Positioned.fill(
-          child: IgnorePointer(
-            ignoring: !controlsVisible,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [Colors.black87, Colors.transparent],
-                ),
+    final scaler = MediaQuery.textScalerOf(context);
+    // Fixed, so that the thumbnails know how far down the bottom is.
+    final buttonsHeight = math.max(48, scaler.scale(20) + 16).toDouble();
+
+    return Padding(
+      // Room for the viewer's gradient to darken above the title. The
+      // action bar at the bottom takes the system bar's room.
+      padding: EdgeInsets.only(top: short ? 12 : 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _FadesInCleanMode(
+            visible: controlsVisible,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
+              // The buttons go under the title when the text is large.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l10n.viewerGroupTitle(group.items.length),
+                          style: textTheme.labelLarge?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      if (current == group.best.id) ...[
+                        const SizedBox(width: 8),
+                        const BestPill(),
+                      ],
+                    ],
+                  ),
+                  Wrap(
+                    children: [
+                      if (onRemove != null)
+                        _GroupButton(
+                          label: l10n.viewerGroupRemove,
+                          tooltip: l10n.duplicatesRemoveFromGroup,
+                          onPressed: onRemove,
+                        ),
+                      if (onUngroup != null)
+                        _GroupButton(
+                          label: l10n.duplicatesUngroup,
+                          onPressed: onUngroup,
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-        // The viewer's action bar below takes the system bar's room.
-        Padding(
-          padding: const EdgeInsets.only(top: 32, bottom: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _FadesInCleanMode(
-                visible: controlsVisible,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    short
-                        ? l10n.viewerGroupTitleShort(group.items.length)
-                        : l10n.viewerGroupTitle(group.items.length),
-                    style: textTheme.labelLarge?.copyWith(
-                      color: Colors.white70,
-                    ),
-                  ),
+          if (!short) ...[
+            // In clean mode the thumbnails take the place of the buttons.
+            AnimatedSlide(
+              offset: Offset(
+                0,
+                controlsVisible
+                    ? 0
+                    : (_rowGap +
+                              buttonsHeight +
+                              _buttonsBottom +
+                              footerHeight) /
+                          _Thumbs.height,
+              ),
+              duration: AppMotion.of(context, AppMotion.standard),
+              curve: Curves.easeInOutCubic,
+              child: _Thumbs(
+                items: group.items,
+                current: current,
+                onTray: !controlsVisible,
+                builder: (item) => _Thumb(
+                  image: source.thumbnail(item, size: 192),
+                  selected: item.id == current,
+                  best: item.id == group.best.id,
+                  kept: kept.contains(item.id),
+                  trashed: trashed.contains(item.id),
+                  label: [
+                    if (item.id == group.best.id) l10n.duplicatesBest,
+                    if (kept.contains(item.id)) l10n.swipeKeep,
+                    if (trashed.contains(item.id)) l10n.viewerGroupTrashed,
+                  ].join(', '),
+                  // In clean mode a trashed thumbnail stays dimmed but
+                  // restores nothing: Undo is hidden there too.
+                  onTap: () {
+                    if (!trashed.contains(item.id)) {
+                      onOpen(item);
+                    } else if (controlsVisible) {
+                      onRestore(item);
+                    }
+                  },
                 ),
               ),
-              if (!short)
-                SizedBox(
-                  // The Best pill under a thumbnail grows with the text.
-                  height:
-                      _thumbSide +
-                      4 +
-                      MediaQuery.textScalerOf(context).scale(16),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: group.items.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      final item = group.items[i];
-                      final isTrashed = trashed.contains(item.id);
-                      final selected = item.id == current;
-                      return _Thumb(
-                        image: source.thumbnail(item, size: 192),
-                        selected: selected,
-                        best: item.id == group.best.id,
-                        kept: kept.contains(item.id),
-                        trashed: isTrashed,
-                        label: [
-                          if (item.id == group.best.id) l10n.duplicatesBest,
-                          if (kept.contains(item.id)) l10n.swipeKeep,
-                          if (isTrashed) l10n.viewerGroupTrashed,
-                        ].join(', '),
-                        // In clean mode a trashed thumbnail stays dimmed but
-                        // restores nothing: Undo is hidden there too.
-                        onTap: () {
-                          if (!isTrashed) {
-                            onOpen(item);
-                          } else if (controlsVisible) {
-                            onRestore(item);
-                          }
-                        },
-                      );
-                    },
-                  ),
-                ),
-              if (!short) const SizedBox(height: 8),
-              _FadesInCleanMode(
-                visible: controlsVisible,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      if (onUndo != null) ...[
-                        IconButton.filledTonal(
+            ),
+            const SizedBox(height: _rowGap),
+          ],
+          _FadesInCleanMode(
+            visible: controlsVisible,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SizedBox(
+                height: buttonsHeight,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (onUndo != null) ...[
+                      AspectRatio(
+                        aspectRatio: 1,
+                        child: IconButton.filledTonal(
                           tooltip: l10n.actionUndo,
                           onPressed: onUndo,
                           icon: const Icon(Icons.undo_rounded),
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (onRemove != null) ...[
-                        IconButton.filledTonal(
-                          tooltip: l10n.duplicatesRemoveFromGroup,
-                          onPressed: onRemove,
-                          icon: const Icon(Icons.link_off_rounded),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white54),
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          onPressed: onTrash,
-                          icon: const Icon(Icons.delete_outline_rounded),
-                          label: Text(l10n.viewerGroupTrash),
-                        ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                            backgroundColor: colors.primary,
-                            foregroundColor: colors.onPrimary,
-                          ),
-                          onPressed: onKeep,
-                          icon: const Icon(Icons.check_rounded),
-                          label: Text(l10n.swipeKeep),
-                        ),
-                      ),
+                      const SizedBox(width: 8),
                     ],
-                  ),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                        ),
+                        onPressed: onTrash,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: Text(
+                          l10n.viewerGroupTrash,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colors.primary,
+                          foregroundColor: colors.onPrimary,
+                        ),
+                        onPressed: onKeep,
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(
+                          l10n.swipeKeep,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: _buttonsBottom),
+          ?footer,
+        ],
+      ),
+    );
+  }
+}
+
+/// A text button of the strip's title line.
+class _GroupButton extends StatelessWidget {
+  const _GroupButton({
+    required this.label,
+    required this.onPressed,
+    this.tooltip,
+  });
+
+  final String label;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      onPressed: onPressed,
+      child: Text(label),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+  }
+}
+
+/// The thumbnails of the strip, centred, or in a row that scrolls sideways
+/// when they do not fit; the one shown is kept in view. In clean mode they
+/// sit on a dark tray, so they read on any photo without a gradient.
+class _Thumbs extends StatefulWidget {
+  const _Thumbs({
+    required this.items,
+    required this.current,
+    required this.onTray,
+    required this.builder,
+  });
+
+  static const double _gap = 8;
+  static const double _trayPadding = 6;
+
+  /// Height of the row, tray included.
+  static const double height = _thumbSide + 2 * _trayPadding;
+
+  final List<MediaItem> items;
+  final String current;
+  final bool onTray;
+  final Widget Function(MediaItem item) builder;
+
+  @override
+  State<_Thumbs> createState() => _ThumbsState();
+}
+
+class _ThumbsState extends State<_Thumbs> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _showCurrent(jump: true);
+  }
+
+  @override
+  void didUpdateWidget(_Thumbs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.current != widget.current ||
+        oldWidget.items.length != widget.items.length) {
+      _showCurrent();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls the thumbnail of the photo shown to the middle of the row.
+  void _showCurrent({bool jump = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final i = widget.items.indexWhere((item) => item.id == widget.current);
+      if (i < 0) return;
+      final position = _scroll.position;
+      final target =
+          (_Thumbs._trayPadding +
+                  i * (_thumbSide + _Thumbs._gap) -
+                  (position.viewportDimension - _thumbSide) / 2)
+              .clamp(0.0, position.maxScrollExtent);
+      if (jump || AppMotion.reduced(context)) {
+        _scroll.jumpTo(target);
+      } else {
+        _scroll.animateTo(
+          target,
+          duration: AppMotion.standard,
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    return SizedBox(
+      height: _Thumbs.height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final content =
+              items.length * (_thumbSide + _Thumbs._gap) -
+              _Thumbs._gap +
+              2 * _Thumbs._trayPadding;
+          final room = constraints.maxWidth - 2 * 10;
+          return Center(
+            child: AnimatedContainer(
+              duration: AppMotion.of(context, AppMotion.standard),
+              width: math.min(content, room),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: widget.onTray ? Colors.black54 : Colors.transparent,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: ListView.separated(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                physics: content <= room
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                padding: const EdgeInsets.all(_Thumbs._trayPadding),
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: _Thumbs._gap),
+                itemBuilder: (context, i) => widget.builder(items[i]),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -282,7 +469,7 @@ class _FadesInCleanMode extends StatelessWidget {
   }
 }
 
-/// One thumbnail of the strip: an accent frame when shown, a *Best* pill on
+/// One thumbnail of the strip: an accent frame when shown, a petal on
 /// the suggested one, a check when kept, dimmed with a trash icon when
 /// trashed.
 class _Thumb extends StatelessWidget {
@@ -315,65 +502,68 @@ class _Thumb extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
-        child: SizedBox(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
           width: _thumbSide,
-          child: Column(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: _thumbSide,
-                height: _thumbSide,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? colors.primary : Colors.transparent,
-                    width: 2,
+          height: _thumbSide,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? colors.primary : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(
+                  opacity: trashed ? 0.35 : 1,
+                  child: Image(
+                    image: image,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const ColoredBox(color: Colors.white12),
                   ),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Opacity(
-                        opacity: trashed ? 0.35 : 1,
-                        child: Image(
-                          image: image,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const ColoredBox(color: Colors.white12),
+                if (best)
+                  Align(
+                    alignment: Alignment.topLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: CircleAvatar(
+                        radius: 9,
+                        backgroundColor: colors.primaryContainer,
+                        child: SinglePetal(
+                          size: 14,
+                          color: colors.onPrimaryContainer,
                         ),
                       ),
-                      if (trashed)
-                        const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Colors.white,
-                        )
-                      else if (kept)
-                        Align(
-                          alignment: Alignment.topRight,
-                          child: Padding(
-                            padding: const EdgeInsets.all(3),
-                            child: CircleAvatar(
-                              radius: 9,
-                              backgroundColor: colors.primary,
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 13,
-                                color: colors.onPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (best) const BestPill(compact: true),
-            ],
+                if (trashed)
+                  const Icon(Icons.delete_outline_rounded, color: Colors.white)
+                else if (kept)
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: CircleAvatar(
+                        radius: 9,
+                        backgroundColor: colors.primary,
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 13,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

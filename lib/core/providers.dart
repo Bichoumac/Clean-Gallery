@@ -233,7 +233,9 @@ ReminderService reminderService(Ref ref) => AndroidReminderService();
 
 /// Runtime permissions. Overridden in tests with a fake.
 @Riverpod(keepAlive: true)
-PermissionService permissionService(Ref ref) => AndroidPermissionService();
+PermissionService permissionService(Ref ref) => AndroidPermissionService(
+  sdkVersion: ref.watch(platformBridgeProvider).sdkVersion,
+);
 
 /// Photos and videos of the device. Overridden in tests with a fake.
 @Riverpod(keepAlive: true)

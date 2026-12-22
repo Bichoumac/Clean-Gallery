@@ -1,3 +1,4 @@
+import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:clean_gallery/domain/album.dart';
@@ -52,7 +53,7 @@ final class UserAlbumRepository {
           : {
               for (final asset in await (_db.select(
                 _db.assets,
-              )..where((t) => t.id.isIn(coverIds))).get())
+              )..where((t) => t.id.among(coverIds))).get())
                 asset.id: asset,
             };
       return [
@@ -120,7 +121,7 @@ final class UserAlbumRepository {
     final keys = [for (final id in ids) ?int.tryParse(id)];
     return (_db.delete(
       _db.userAlbumItems,
-    )..where((t) => t.albumId.equals(albumId) & t.assetId.isIn(keys))).go();
+    )..where((t) => t.albumId.equals(albumId) & t.assetId.among(keys))).go();
   }
 
   /// Uses item [id] as the cover of album [albumId], or the newest item
@@ -164,7 +165,7 @@ final class UserAlbumRepository {
     final n = items.assetId.count();
     final query = _db.selectOnly(items)
       ..addColumns([items.albumId, n])
-      ..where(items.assetId.isIn(keys))
+      ..where(items.assetId.among(keys))
       ..groupBy([items.albumId]);
     return {
       for (final row in await query.get())
@@ -178,7 +179,7 @@ final class UserAlbumRepository {
     final keys = [for (final id in ids) ?int.tryParse(id)];
     return (_db.delete(
       _db.userAlbumItems,
-    )..where((t) => t.assetId.isIn(keys))).go();
+    )..where((t) => t.assetId.among(keys))).go();
   }
 
   /// Which of [keys] are in album [albumId].
@@ -186,7 +187,7 @@ final class UserAlbumRepository {
     final items = _db.userAlbumItems;
     final query = _db.selectOnly(items)
       ..addColumns([items.assetId])
-      ..where(items.albumId.equals(albumId) & items.assetId.isIn(keys));
+      ..where(items.albumId.equals(albumId) & items.assetId.among(keys));
     return {for (final row in await query.get()) row.read(items.assetId)!};
   }
 }

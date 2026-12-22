@@ -2,6 +2,7 @@ import 'package:clean_gallery/analysis/analysis_version.dart';
 import 'package:clean_gallery/analysis/best_picker.dart';
 import 'package:clean_gallery/analysis/photo_analysis.dart';
 import 'package:clean_gallery/analysis/similarity.dart';
+import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/media_index_repository.dart';
 import 'package:clean_gallery/domain/album.dart';
@@ -237,9 +238,156 @@ final class DuplicateRepository {
     });
   }
 
+  /// Takes the items with [ids] out of their automatic groups, or out of
+  /// group [groupId] only, for good: each is marked apart from the other
+  /// items of the group, so no later analysis puts them back together. The
+  /// other items stay grouped, with their best chosen again; a group left
+  /// with fewer than two items goes. No file changes.
+  ///
+  /// Returns what [restoreSeparated] needs to undo it, or `null` when no
+  /// automatic group holds the items.
+  Future<SeparatedGroups?> separate(Iterable<String> ids, {int? groupId}) =>
+      _db.transaction(() async {
+        final out = {for (final id in ids) ?int.tryParse(id)};
+        final members = <int, List<DuplicateMemberRow>>{};
+        for (final row
+            in await (_db.select(_db.duplicateMembers)..where(
+                  (t) => groupId == null
+                      ? const Constant(true)
+                      : t.groupId.equals(groupId),
+                ))
+                .get()) {
+          (members[row.groupId] ??= []).add(row);
+        }
+        members.removeWhere(
+          (_, rows) => !rows.any((row) => out.contains(row.assetId)),
+        );
+        if (members.isEmpty) return null;
+        final groups = [
+          for (final row in await _db.select(_db.duplicateGroups).get())
+            if (members.containsKey(row.id)) row,
+        ];
+
+        // Whether each pair is certain, `true` winning over `false`.
+        final pairs = <(int, int), bool>{};
+        for (final group in groups) {
+          final certain = group.kind != DuplicateKind.similar;
+          final keys = [for (final row in members[group.id]!) row.assetId];
+          for (final a in keys) {
+            if (!out.contains(a)) continue;
+            for (final b in keys) {
+              if (a == b) continue;
+              final pair = a < b ? (a, b) : (b, a);
+              pairs[pair] = certain || (pairs[pair] ?? false);
+            }
+          }
+        }
+        final known = {
+          for (final row in await _db.select(_db.ignoredPairs).get())
+            (row.assetA, row.assetB): row,
+        };
+        await _db.batch((batch) {
+          for (final MapEntry(key: pair, value: certain) in pairs.entries) {
+            batch.insert(
+              _db.ignoredPairs,
+              IgnoredPairsCompanion.insert(
+                assetA: pair.$1,
+                assetB: pair.$2,
+                certain: Value(certain || (known[pair]?.certain ?? false)),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+          }
+        });
+
+        for (final group in groups) {
+          final rows = members[group.id]!;
+          final rest = [
+            for (final row in rows)
+              if (!out.contains(row.assetId)) row.assetId,
+          ];
+          await _deleteGroup(group.id);
+          if (rest.length < 2) continue;
+          final items = await _items(rest);
+          if (items.length < 2) continue;
+          await _insertGroup(
+            group.kind,
+            items,
+            group.computedAt,
+            scores: {for (final row in rows) row.assetId: row.score},
+            id: group.id,
+          );
+        }
+        return SeparatedGroups._(
+          groups: groups,
+          members: [for (final rows in members.values) ...rows],
+          pairs: pairs.keys.toSet(),
+          known: [for (final pair in pairs.keys) ?known[pair]],
+        );
+      });
+
+  /// Undoes [separate]: the pairs can be grouped again, and the groups come
+  /// back as they were. What an analysis made of their items meanwhile is
+  /// replaced; the next one settles the rest.
+  Future<void> restoreSeparated(SeparatedGroups undo) => _db.transaction(
+    () async {
+      await _db.batch((batch) {
+        for (final (a, b) in undo.pairs) {
+          batch.deleteWhere(
+            _db.ignoredPairs,
+            (t) => t.assetA.equals(a) & t.assetB.equals(b),
+          );
+        }
+        batch.insertAll(
+          _db.ignoredPairs,
+          undo.known,
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+      // Items deleted from the device meanwhile have no row any more.
+      final present = {
+        for (final item in await _items([
+          for (final row in undo.members) row.assetId,
+        ]))
+          int.parse(item.id),
+      };
+      final kinds = {for (final group in undo.groups) group.id: group.kind};
+      final current = {
+        for (final row in await _db.select(_db.duplicateGroups).get())
+          row.id: row.kind,
+      };
+      final wanted = {
+        for (final row in undo.members) (kinds[row.groupId], row.assetId),
+      };
+      final replaced = {
+        ...kinds.keys,
+        for (final row in await _db.select(_db.duplicateMembers).get())
+          if (wanted.contains((current[row.groupId], row.assetId))) row.groupId,
+      };
+      for (final id in replaced) {
+        await _deleteGroup(id);
+      }
+      await _db.batch((batch) {
+        batch
+          ..insertAll(_db.duplicateGroups, undo.groups)
+          ..insertAll(_db.duplicateMembers, [
+            for (final row in undo.members)
+              if (present.contains(row.assetId)) row,
+          ]);
+      });
+    },
+  );
+
   /// Deletes the group with [id] and its memberships.
-  Future<void> deleteGroup(int id) =>
+  Future<void> _deleteGroup(int id) =>
       (_db.delete(_db.duplicateGroups)..where((g) => g.id.equals(id))).go();
+
+  Future<List<MediaItem>> _items(List<int> keys) async => [
+    for (final row in await (_db.select(
+      _db.assets,
+    )..where((t) => t.id.among(keys))).get())
+      row.toMediaItem(),
+  ];
 
   /// Group id of every item in an exact or burst group, by item id.
   Future<Map<int, int>> certainGroups() async {
@@ -268,7 +416,7 @@ final class DuplicateRepository {
     for (final group in groups) {
       final rows = await (_db.select(
         _db.assets,
-      )..where((t) => t.id.isIn(group.keys))).get();
+      )..where((t) => t.id.among(group.keys))).get();
       final items = [for (final row in rows) row.toMediaItem()];
       if (items.length < 2) continue;
       await _insertGroup(
@@ -287,6 +435,8 @@ final class DuplicateRepository {
   /// - `burst`: items with the same burst id, unless they are all already
   ///   in one exact group.
   ///
+  /// Items the user ungrouped ([separate]) are never in the same group.
+  ///
   /// Only items of [period] are grouped. Trashed items stay in their
   /// groups; screens leave them out, so undoing a trash brings the group
   /// back.
@@ -299,16 +449,29 @@ final class DuplicateRepository {
                   g.kind.equalsValue(DuplicateKind.burst),
             ))
             .go();
-        final exact = await _itemsSharing(
-          'content_hash',
-          excluded: "''",
-          period: period,
-        );
+        final apart = {
+          for (final row in await (_db.select(
+            _db.ignoredPairs,
+          )..where((t) => t.certain.equals(true))).get())
+            (row.assetA, row.assetB),
+        };
+        final exact = [
+          for (final items in await _itemsSharing(
+            'content_hash',
+            excluded: "''",
+            period: period,
+          ))
+            ...splitApart(items, apart),
+        ];
         for (final items in exact) {
           await _insertGroup(DuplicateKind.exact, items, computedAt);
         }
         final exactSets = {for (final items in exact) _key(items)};
-        for (final items in await _itemsSharing('burst_id', period: period)) {
+        final bursts = [
+          for (final items in await _itemsSharing('burst_id', period: period))
+            ...splitApart(items, apart),
+        ];
+        for (final items in bursts) {
           // A burst saved twice is already an exact group.
           if (exactSets.contains(_key(items))) {
             continue;
@@ -356,11 +519,16 @@ final class DuplicateRepository {
     List<MediaItem> items,
     DateTime computedAt, {
     Map<int, double> scores = const {},
+    int? id,
   }) async {
     final groupId = await _db
         .into(_db.duplicateGroups)
         .insert(
-          DuplicateGroupsCompanion.insert(kind: kind, computedAt: computedAt),
+          DuplicateGroupsCompanion.insert(
+            id: Value.absentIfNull(id),
+            kind: kind,
+            computedAt: computedAt,
+          ),
         );
     final best = pickBest(items);
     await _db.batch((batch) {
@@ -375,4 +543,54 @@ final class DuplicateRepository {
       ]);
     });
   }
+}
+
+/// [items] of one certain group, cut so that no pair of [apart] (ids, the
+/// smaller first) is in the same part; parts of fewer than two items are
+/// left out. Each item joins the first part it fits in. Public for tests.
+List<List<MediaItem>> splitApart(List<MediaItem> items, Set<(int, int)> apart) {
+  if (apart.isEmpty) return [items];
+  bool separated(MediaItem a, MediaItem b) {
+    final (x, y) = (int.parse(a.id), int.parse(b.id));
+    return apart.contains(x < y ? (x, y) : (y, x));
+  }
+
+  final parts = <List<MediaItem>>[];
+  for (final item in items) {
+    final part = parts
+        .where((part) => !part.any((other) => separated(item, other)))
+        .firstOrNull;
+    if (part == null) {
+      parts.add([item]);
+    } else {
+      part.add(item);
+    }
+  }
+  return [
+    for (final part in parts)
+      if (part.length > 1) part,
+  ];
+}
+
+/// Groups as they were before [DuplicateRepository.separate], to bring back
+/// with [DuplicateRepository.restoreSeparated] (Undo).
+final class SeparatedGroups {
+  const SeparatedGroups._({
+    required this.groups,
+    required this.members,
+    required this.pairs,
+    required this.known,
+  });
+
+  /// The rows of the groups.
+  final List<DuplicateGroupRow> groups;
+
+  /// The rows of their items.
+  final List<DuplicateMemberRow> members;
+
+  /// Every pair marked apart.
+  final Set<(int, int)> pairs;
+
+  /// Those of [pairs] that were marked already, as they were.
+  final List<IgnoredPairRow> known;
 }

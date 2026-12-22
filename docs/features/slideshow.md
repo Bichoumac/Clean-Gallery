@@ -2,7 +2,7 @@
 
 Full-screen slideshows of an album, a selection, a period or a memory, with a crossfade or a slow zoom, muted videos and music; saved on the user's tap to play again.
 
-Last updated: 2026-12-13 — Fixes
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Purpose
 
@@ -84,6 +84,7 @@ Items deleted for good leave every saved slideshow (`MediaActions.deleteForever`
 - **A missing music file**: the slideshow plays without music, with a snackbar.
 - **Leaving the player** (back, *Close*): music stopped, screen allowed to sleep again, system bars back.
 - **Saving while playing** pauses during the dialog and resumes after.
+- **Leaving the app** (home, a call, the screen off) pauses the slideshow and its music; they do not start again by themselves (1.2.1).
 
 ## Tests
 

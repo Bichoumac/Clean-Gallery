@@ -1,0 +1,6 @@
+• Group and ungroup photos in one tap, everywhere
+• New bottom bar in the viewer, cleaner in full screen
+• Saving an edited photo from Download works
+• The slideshow and its music pause when you leave the app
+• Photos show on Android 11 and 12
+• Many fixes: sort mode, trash, large text, landscape

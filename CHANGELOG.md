@@ -2,9 +2,35 @@
 
 All notable changes to this project are documented here: one section per milestone until 1.0.0, then one per release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Last updated: 2026-12-14 — Release 1.2.0
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## [Unreleased]
+
+## [1.2.1] — 2026-12-22
+
+A bug hunt through the whole app, a new bottom bar in the viewer, and grouping made easy. Every bug, with its cause and how the fix was checked: [bug-hunt-1.2.1.md](docs/bug-hunt-1.2.1.md).
+
+### Added
+
+- **Group and Ungroup in one tap** ([ADR 0038](docs/decisions/0038-ungroup-what-the-app-found.md)): both buttons show as soon as photos are selected. *Remove* and *Ungroup* are also in the viewer and on every card of the Duplicates screen, for identical copies and bursts too, which could not be ungrouped before. All have an *Undo*, no file changes, and a new analysis does not bring the group back.
+
+### Changed
+
+- **The viewer's bottom bar** is redone for groups: one gradient, centred thumbnails, a small petal on the best photo, buttons with words. In clean mode only the thumbnails stay, at the very bottom.
+- **Android 14 and later is what is supported.** The app still installs from Android 11, without a promise.
+
+### Fixed
+
+- **No photo showed on Android 11 and 12**: access was refused without being asked.
+- **Saving an edited or scanned photo** from `Download/` and similar folders failed; the copy now goes to `Pictures/`.
+- **The slideshow and its music** went on after leaving the app.
+- **The editor and the scanner** loaded for ever on an unreadable photo.
+- **Sort mode**: quick swipes could miss Android's trash, and *Undo* could take back the wrong card.
+- **Viewer**: swiping blocked after trashing a zoomed photo; another photo shown when a new one arrived; photos left sideways after a turned video.
+- **Very large libraries**: lists and favorites with thousands of items.
+- **Selections and the Trash** kept items deleted elsewhere; a partial restore was announced as complete.
+- **Dates** a day off around the change to summer or winter time.
+- **Small screens, landscape and large text**: overflows in Duplicates, the map, sort mode and several sheets. Numbers follow the language (1,5° in French).
 
 ## [1.2.0] — 2026-12-14
 

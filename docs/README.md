@@ -2,7 +2,7 @@
 
 Every documentation file in the repository, with a one-line description. Start with [progress.md](progress.md) to see where the project stands.
 
-Last updated: 2026-12-13 — Issue #28
+Last updated: 2026-12-22 — Release 1.2.1
 
 ## Project
 
@@ -28,6 +28,7 @@ Last updated: 2026-12-13 — Issue #28
 | [platform-android.md](platform-android.md) | Permissions and the native Kotlin channel API. |
 | [analysis-engine.md](analysis-engine.md) | Analysis algorithms (capture dates, exact duplicates, bursts, similar photos, best pick), thresholds, rationale and performance. |
 | [testing.md](testing.md) | Test strategy, commands and fixtures. |
+| [bug-hunt-1.2.1.md](bug-hunt-1.2.1.md) | Every bug found in 1.2.0: symptom, cause, fix, and how it was checked. |
 | [release.md](release.md) | Versions, upload key and signing, release checklist, GitHub releases, F-Droid, Play Console forms. |
 | [../fastlane/metadata/android/](../fastlane/metadata/android/) | Store titles, descriptions and icon in English and French, read by F-Droid. |
 
@@ -100,3 +101,4 @@ One file per feature is added as each feature is built.
 | [0035](decisions/0035-manual-duplicate-groups-in-the-database.md) | Manual duplicate groups in their own tables |
 | [0036](decisions/0036-opt-in-release-check.md) | Opt-in weekly check for a newer release |
 | [0037](decisions/0037-use-the-system-trash.md) | Use the system trash when available |
+| [0038](decisions/0038-ungroup-what-the-app-found.md) | Ungroup what the app found |

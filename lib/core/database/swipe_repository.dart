@@ -46,17 +46,13 @@ final class SwipeRepository {
         ),
       );
 
-  /// Forgets the last decision of [session] (undo).
-  Future<void> removeLast(String session) async {
-    final history = _db.swipeHistory;
-    final last =
-        await (_db.select(history)
-              ..where((t) => t.session.equals(session))
-              ..orderBy([(t) => OrderingTerm.desc(t.order)])
-              ..limit(1))
-            .getSingleOrNull();
-    if (last == null) return;
-    await (_db.delete(history)..where((t) => t.id.equals(last.id))).go();
+  /// The number after the last decision of [session].
+  Future<int> nextOrder(String session) async {
+    final last = _db.swipeHistory.order.max();
+    final query = _db.selectOnly(_db.swipeHistory)
+      ..addColumns([last])
+      ..where(_db.swipeHistory.session.equals(session));
+    return ((await query.getSingle()).read(last) ?? -1) + 1;
   }
 
   /// Forgets the decision on [assetId] in [session], if it has one.

@@ -41,7 +41,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     _image?.dispose();
     _image = info.image;
     unawaited(_detect(info.image));
-  }, onError: (_, _) {});
+  }, onError: (_, _) => setState(() => _unreadable = true));
 
   /// Corners of the page, top left first, clockwise, in fractions.
   List<Point>? _corners;
@@ -54,6 +54,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   /// Luminance of the flattened page, for the rendering modes.
   List<int>? _histogram;
   bool _saving = false;
+
+  /// Whether the photo cannot be read (deleted, damaged).
+  bool _unreadable = false;
 
   @override
   void didChangeDependencies() {
@@ -80,7 +83,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   Future<void> _detect(ui.Image image) async {
     final bytes = await image.toByteData();
-    if (!mounted) return;
+    // Nothing to detect again once the corners are placed by hand.
+    if (!mounted || !identical(image, _image)) return;
     final corners = bytes == null
         ? null
         : detectDocument(
@@ -115,6 +119,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     final navigator = Navigator.of(context);
     final corners = _corners!;
     final matrix = _matrix;
+    final index = ref.read(mediaIndexProvider.notifier);
     setState(() => _saving = true);
     ui.Image? full;
     try {
@@ -137,9 +142,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             height: height,
             rgba: bytes.buffer.asUint8List(),
           );
-      await ref.read(mediaIndexProvider.notifier).sync();
+      try {
+        await index.sync();
+      } on Object {
+        // The page is saved: the next sync lists it.
+      }
       messenger.showSnackBar(SnackBar(content: Text(l10n.scanSaved)));
-      navigator.pop(id);
+      if (mounted) navigator.pop(id);
     } on Object {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -190,7 +199,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                               : Text(l10n.editorSave),
                         )
                       : FilledButton(
-                          onPressed: corners == null ? null : _next,
+                          onPressed: corners == null || !isPage(corners)
+                              ? null
+                              : _next,
                           child: Text(l10n.scanNext),
                         ),
                 ),
@@ -204,7 +215,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: image == null || corners == null
-                          ? const Center(child: CircularProgressIndicator())
+                          ? Center(
+                              child: _unreadable
+                                  ? Text(l10n.photoUnreadable)
+                                  : const CircularProgressIndicator(),
+                            )
                           : LayoutBuilder(
                               builder: (context, box) => _flat
                                   ? _PageView(
@@ -254,6 +269,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         : Text(
                             corners == null
                                 ? ''
+                                : !isPage(corners)
+                                ? l10n.scanCornersCrossed
                                 : _found
                                 ? l10n.scanCornersFound
                                 : l10n.scanCornersPlace,

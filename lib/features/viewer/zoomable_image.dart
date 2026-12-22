@@ -198,7 +198,18 @@ class _ZoomableImageState extends ConsumerState<ZoomableImage>
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final turned =
+            _viewport != Size.zero && _viewport != constraints.biggest;
         _viewport = constraints.biggest;
+        if (turned && _zoomed) {
+          // The screen turned: the zoom of the old size would leave the
+          // photo off screen.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _animation.stop();
+            _setTransform(Matrix4.identity());
+          });
+        }
         // One node for screen readers: the photo, whose tap shows or hides
         // the controls. Zooming stays a touch gesture.
         final gestures = RawGestureDetector(

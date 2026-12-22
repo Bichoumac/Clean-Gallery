@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clean_gallery/core/media/media_providers.dart';
 import 'package:clean_gallery/core/media/media_thumbnail.dart';
 import 'package:clean_gallery/core/providers.dart';
+import 'package:clean_gallery/domain/album.dart';
 import 'package:clean_gallery/domain/memory.dart';
 import 'package:clean_gallery/features/memories/memory_providers.dart';
 import 'package:clean_gallery/features/memories/reminder_planner.dart';
@@ -175,7 +176,7 @@ Future<void> dismissMemory(
 String memoryDateLabel(BuildContext context, Memory memory) {
   final locale = Localizations.localeOf(context).toLanguageTag();
   final start = memory.dates.start!;
-  final last = memory.dates.end!.subtract(const Duration(days: 1));
+  final last = dayBefore(memory.dates.end!);
   final full = DateFormat.yMMMd(locale);
   if (memory.kind == MemoryKind.onThisDay) return full.format(start);
   final first = start.month == last.month
