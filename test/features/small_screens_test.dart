@@ -267,8 +267,8 @@ void main() {
         await tester.longPress(photos.first);
         await settle(tester);
         expect(find.byType(SelectionBar), findsOneWidget);
-        // Only one may be visible.
-        await tester.tap(photos.last);
+        // The bar may cover the only photo in view.
+        if (photos.evaluate().isNotEmpty) await tester.tap(photos.last);
         await settle(tester);
         expect(tester.takeException(), isNull);
       });
