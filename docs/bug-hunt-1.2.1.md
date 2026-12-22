@@ -27,7 +27,8 @@ Last updated: 2026-12-22 — Release 1.2.1
 | After access was refused for good, *Allow access* did nothing. | Android no longer shows its question then. | The button opens the app's settings. | test |
 | Access given in the settings was not noticed by the onboarding. | It was read once. | Read again on return to the app. | review |
 | **Saving an edited or scanned photo failed** for a photo in `Download/` and other folders. | Android only lets apps add images under `DCIM/` and `Pictures/`. | The copy goes to `Pictures/` when the folder does not take it. | emulator |
-| The app could close when nothing on the phone could share. | An unhandled error of Android. | It says so instead. | review |
+| Sharing thousands of items could close the app. | The request was too large for Android, and that error was not handled. | A message says that sharing failed. | review |
+| Opened from the recent apps, the app could play the slideshow of an old notification again. | Android hands over the notification a second time. | It is ignored then. | review |
 | Marking thousands of items as favorites failed. | One request for all of them, more than Android takes. | Sent in several requests. | review |
 | Lists failed with tens of thousands of items. | One SQLite variable per item, over its limit. | One variable for the whole list ([among.dart](../lib/core/database/among.dart)). | review; the database tests run through it |
 | A very large photo could close the app. | Running out of memory was not handled. | Handled as an unreadable photo. | review |

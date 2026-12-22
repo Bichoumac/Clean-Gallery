@@ -158,7 +158,7 @@ base class MediaIndexRepository {
     final query = _db.delete(_db.assets)
       ..where(
         (t) =>
-            keepTrashed ? t.id.among(keys) & _notTrashed(t) : t.id.isIn(keys),
+            keepTrashed ? t.id.among(keys) & _notTrashed(t) : t.id.among(keys),
       );
     await query.go();
   }

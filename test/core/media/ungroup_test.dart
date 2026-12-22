@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clean_gallery/core/database/among.dart';
 import 'package:clean_gallery/core/database/app_database.dart';
 import 'package:clean_gallery/core/database/duplicate_repository.dart';
@@ -141,5 +143,28 @@ void main() {
     ], favorite: true);
     final all = await db.select(db.assets).get();
     expect(all.every((r) => r.isFavorite), isTrue);
+  });
+
+  test('a group of more items than SQLite takes variables', () async {
+    final change = await container.read(manualGroupRepositoryProvider).merge(
+      const [],
+      [
+        [for (var i = 1; i < 40000; i++) '$i'],
+      ],
+    );
+    expect(change, isNotNull);
+    expect(
+      Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where(
+            (file) =>
+                file.path.endsWith('.dart') &&
+                !file.path.endsWith('.g.dart') &&
+                file.readAsStringSync().contains('.isIn('),
+          ),
+      isEmpty,
+      reason: 'use among',
+    );
   });
 }

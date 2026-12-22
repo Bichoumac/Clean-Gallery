@@ -394,7 +394,7 @@ final class ManualGroupRepository {
     final pairs = _db.ignoredPairs;
     final rows = await (_db.select(
       pairs,
-    )..where((t) => t.assetA.among(all) & t.assetB.isIn(all))).get();
+    )..where((t) => t.assetA.among(all) & t.assetB.among(all))).get();
     return rows.any(
       (pair) => !before.any(
         (set) => set.contains(pair.assetA) && set.contains(pair.assetB),
